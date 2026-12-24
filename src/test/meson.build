@@ -18,6 +18,16 @@ window_test = executable(
     ],
 )
 
+dark_theme_test = executable(
+    'dark-theme-test',
+    sources: [
+        'dark-theme-test.c',
+    ],
+    dependencies: [
+        link_libfrontend,
+    ],
+)
+
 # GTK initialises fontconfig, which leaks its cache on shutdown under a
 # headless X server; that third-party noise is not brhysk-menu's. Leak
 # detection is verified separately against the backend code.
@@ -53,5 +63,26 @@ else
         'window-critical',
         window_test,
         env: test_env,
+    )
+endif
+
+# The theme setting is read through GtkSettings, which needs a display, and
+# the menu schema is staged from the source file so the test never touches
+# the user's dconf.
+dark_theme_env = {'ASAN_OPTIONS': 'detect_leaks=0',
+                  'BRISK_SCHEMA': join_paths(meson.source_root(), 'data',
+                                             'com.solus-project.brisk-menu.gschema.xml')}
+if xvfb_run.found()
+    test(
+        'dark-theme',
+        xvfb_run,
+        args: ['-a', dark_theme_test],
+        env: dark_theme_env,
+    )
+else
+    test(
+        'dark-theme',
+        dark_theme_test,
+        env: dark_theme_env,
     )
 endif

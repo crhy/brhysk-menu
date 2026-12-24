@@ -141,6 +141,7 @@ gboolean brisk_menu_window_setup_session(BriskMenuWindow *self);
 /* Settings */
 void brisk_menu_window_init_settings(BriskMenuWindow *self);
 void brisk_menu_window_pump_settings(BriskMenuWindow *self);
+gboolean brisk_menu_dark_theme_is_dark(GSettings *settings);
 
 /* Context menu */
 void brisk_menu_window_show_context(BriskMenuWindow *self, BriskItem *item,
