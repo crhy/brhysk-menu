@@ -59,3 +59,6 @@ subdir('frontend')
 
 # Finally, we can build the MATE Applet itself
 subdir('mate-applet')
+
+# Tests for the pieces that do not need a display
+subdir('test')

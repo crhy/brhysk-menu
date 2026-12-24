@@ -14,6 +14,7 @@
 #include "util.h"
 
 BRISK_BEGIN_PEDANTIC
+#include "app-actions.h"
 #include "apps-backend.h"
 #include "apps-item.h"
 #include "apps-section.h"
@@ -72,14 +73,12 @@ static void brisk_apps_backend_changed(BriskAppsBackend *backend, gpointer v);
 static gboolean brisk_apps_backend_reload(BriskAppsBackend *backend);
 static void brisk_apps_backend_launch_action(GSimpleAction *action, GVariant *parameter,
                                              BriskBackend *backend);
-static void brisk_apps_backend_launch_spaced_action(GSimpleAction *action, GVariant *parameter,
-                                                    BriskBackend *backend);
-
-/* Helper from Spaced Linux, the extra actions are hidden without it */
-#define SPACED_APP_ACTION "/usr/local/bin/spaced-app-action"
+static void brisk_apps_backend_launch_app_action(GSimpleAction *action, GVariant *parameter,
+                                                 BriskBackend *backend);
 
 DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GSList, g_slist_free)
+DEF_AUTOFREE(BriskAppOwner, brisk_app_owner_free)
 DEF_AUTOFREE(MateMenuTreeDirectory, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeEntry, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeIter, matemenu_tree_iter_unref)
@@ -133,12 +132,17 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
         static const struct {
                 const gchar *id;
                 const gchar *label;
-                const gchar *verb;
-        } spaced_actions[] = {
-                { "properties", N_("_Properties"), "properties" },
-                { "uninstall", N_("_Uninstall"), "uninstall" },
-                { "check-updates", N_("Check for _Updates"), "check-updates" },
-                { "change-icon", N_("Change _Icon"), "change-icon" },
+                BriskAppAction action;
+                gboolean needs_owner;
+                gboolean needs_custom_icon;
+        } app_actions[] = {
+                { "properties", N_("_Properties"), BRISK_APP_ACTION_PROPERTIES, FALSE, FALSE },
+                { "uninstall", N_("_Uninstall"), BRISK_APP_ACTION_UNINSTALL, TRUE, FALSE },
+                { "check-updates", N_("Check for _Updates"), BRISK_APP_ACTION_CHECK_UPDATES,
+                  TRUE, FALSE },
+                { "change-icon", N_("Change _Icon"), BRISK_APP_ACTION_CHANGE_ICON, FALSE, FALSE },
+                { "restore-icon", N_("Restore _Default Icon"), BRISK_APP_ACTION_RESTORE_ICON,
+                  FALSE, TRUE },
         };
         GMenu *ret = NULL;
         GDesktopAppInfo *info = NULL;
@@ -183,29 +187,39 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
         }
 
         const gchar *desktop_file = g_desktop_app_info_get_filename(info);
-        if (desktop_file && g_file_test(SPACED_APP_ACTION, G_FILE_TEST_IS_EXECUTABLE)) {
-                for (guint i = 0; i < G_N_ELEMENTS(spaced_actions); i++) {
+        if (desktop_file) {
+                autofree(BriskAppOwner) *owner = brisk_app_actions_find_owner(desktop_file);
+                gboolean has_owner = owner->kind != BRISK_APP_OWNER_NONE;
+                gboolean has_custom_icon = brisk_app_actions_has_custom_icon(desktop_file);
+
+                for (guint i = 0; i < G_N_ELEMENTS(app_actions); i++) {
                         autofree(gchar) *action_id = NULL;
                         autofree(gchar) *menu_id = NULL;
                         autofree(GSimpleAction) *action = NULL;
 
-                        action_id = g_strdup_printf("apps.spaced-%s", spaced_actions[i].id);
+                        if (app_actions[i].needs_owner && !has_owner) {
+                                continue;
+                        }
+                        if (app_actions[i].needs_custom_icon && !has_custom_icon) {
+                                continue;
+                        }
+
+                        action_id = g_strdup_printf("apps.spaced-%s", app_actions[i].id);
                         menu_id = g_strdup_printf("brisk-context-items.%s", action_id);
                         action = g_simple_action_new(action_id, NULL);
                         g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
-                        g_object_set_data_full(G_OBJECT(action),
-                                               "__spaced-verb",
-                                               g_strdup(spaced_actions[i].verb),
-                                               g_free);
+                        g_object_set_data(G_OBJECT(action),
+                                          "__app-action",
+                                          GINT_TO_POINTER(app_actions[i].action));
                         g_object_set_data_full(G_OBJECT(action),
                                                "__desktop-file",
                                                g_strdup(desktop_file),
                                                g_free);
                         g_signal_connect(action,
-                                         "activate",
-                                         G_CALLBACK(brisk_apps_backend_launch_spaced_action),
-                                         backend);
-                        g_menu_append(ret, _(spaced_actions[i].label), menu_id);
+                                          "activate",
+                                          G_CALLBACK(brisk_apps_backend_launch_app_action),
+                                          backend);
+                        g_menu_append(ret, _(app_actions[i].label), menu_id);
                 }
         }
 
@@ -392,31 +406,21 @@ static void brisk_apps_backend_launch_action(GSimpleAction *action,
 }
 
 /**
- * brisk_apps_backend_launch_spaced_action:
+ * brisk_apps_backend_launch_app_action:
  *
- * Hand a desktop file to the distribution's application-action helper.
+ * Perform one of the menu's own application actions on a desktop file.
  */
-static void brisk_apps_backend_launch_spaced_action(GSimpleAction *action,
-                                                    __brisk_unused__ GVariant *parameter,
-                                                    BriskBackend *backend)
+static void brisk_apps_backend_launch_app_action(GSimpleAction *action,
+                                                 __brisk_unused__ GVariant *parameter,
+                                                 BriskBackend *backend)
 {
-        const gchar *verb = g_object_get_data(G_OBJECT(action), "__spaced-verb");
+        BriskAppAction app_action =
+            GPOINTER_TO_INT(g_object_get_data(G_OBJECT(action), "__app-action"));
         const gchar *desktop_file = g_object_get_data(G_OBJECT(action), "__desktop-file");
-        gchar *argv[] = {
-                (gchar *)SPACED_APP_ACTION,
-                (gchar *)verb,
-                (gchar *)desktop_file,
-                NULL,
-        };
-        GError *error = NULL;
 
-        g_assert(verb != NULL);
         g_assert(desktop_file != NULL);
         brisk_backend_hide_menu(backend);
-        if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error)) {
-                g_warning("Unable to start Spaced application action: %s", error->message);
-                g_error_free(error);
-        }
+        brisk_app_actions_run(app_action, desktop_file);
 }
 
 /**
