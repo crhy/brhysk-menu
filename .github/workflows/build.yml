@@ -1,0 +1,63 @@
+name: Build
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        container: [debian:sid, fedora:latest, archlinux:latest]
+    container: ${{ matrix.container }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          . /etc/os-release
+          case "$ID" in
+            debian|ubuntu)
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                build-essential pkg-config meson ninja git \
+                libgtk-3-dev libmate-menu-dev libmate-panel-applet-dev libnotify-dev libglib2.0-dev \
+                xvfb mate-panel dbus-x11 xdotool x11-utils scrot
+              ;;
+            fedora)
+              dnf -y install \
+                gcc gcc-c++ meson ninja git pkgconf-pkg-config gtk3-devel \
+                mate-panel-applet-devel libmate-menu-devel libnotify-devel glib2-devel \
+                xvfb-run mate-panel dbus-x11 xdotool xorg-x11-utils scrot
+              ;;
+            arch)
+              pacman -Sy --noconfirm
+              pacman -S --noconfirm --needed \
+                base-devel meson ninja git gtk3 libmate-menu libmate-panel-applet libnotify glib2 \
+                xvfb mate-panel dbus xdotool xorg-xdpyinfo scrot
+              ;;
+            *)
+              echo "Unknown distro: $ID" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Build
+        run: |
+          meson setup build --prefix=/usr
+          ninja -C build
+          meson test -C build
+
+      - name: Panel smoke test (Debian)
+        if: matrix.container == 'debian:sid'
+        run: |
+          ninja -C build install
+          bash tests/panel-smoke.sh
