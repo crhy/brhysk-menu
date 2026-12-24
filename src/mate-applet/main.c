@@ -107,7 +107,7 @@ static gboolean brisk_menu_applet_factory(MatePanelApplet *applet, const gchar *
         }
 
         if (!notify_had_init) {
-                notify_init(_("Brisk Menu Launcher"));
+                notify_init(_("Brhysk Menu"));
                 notify_had_init = TRUE;
         }
 
@@ -119,7 +119,7 @@ static gboolean brisk_menu_applet_factory(MatePanelApplet *applet, const gchar *
         mate_panel_applet_setup_menu(applet, BRISK_MENU_XML, group);
         G_GNUC_END_IGNORE_DEPRECATIONS
 
-        g_set_application_name(_("Brisk Menu Launcher"));
+        g_set_application_name(_("Brhysk Menu"));
         gtk_widget_show(GTK_WIDGET(applet));
         return TRUE;
 }

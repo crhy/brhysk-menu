@@ -39,6 +39,15 @@ install_data(
     install_dir: iconsdir,
 )
 
+# The Brhysk Menu icon (Spaced Linux logo)
+foreach size : ['48', '128', '256']
+    install_data(
+        join_paths('icons', 'brhysk-menu-@0@.png'.format(size)),
+        rename: 'brhysk-menu.png',
+        install_dir: join_paths(path_datadir, 'icons', 'hicolor', '@0@x@0@'.format(size), 'apps'),
+    )
+endforeach
+
 # Prepare to configure our files.
 data_conf = configuration_data()
 data_conf.set('LIBEXECDIR', path_libexecdir)

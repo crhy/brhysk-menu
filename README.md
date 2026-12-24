@@ -1,25 +1,29 @@
-brisk-menu
-==========
+<p align="center"><img src="data/icons/brhysk-menu-256.png" width="128" alt="Spaced Linux logo"></p>
 
-Solus no longer maintains a MATE edition. There is no continued interest in this project, it is no longer maintained.
+Brhysk Menu
+===========
 
-The original README is below.
+**The menu of [Spaced Linux](https://spacedlinux.com).** Fast, keyboard friendly, and it works on any MATE desktop.
 
----
+Brhysk Menu is a fork of [Brisk Menu](https://github.com/getsolus/brisk-menu) by [Solus](https://getsol.us/) and [Ubuntu MATE](https://ubuntu-mate.org/). Brisk isn't maintained anymore, and Spaced Linux uses it every day, so we're keeping it going here. All the credit for the original goes to Ikey Doherty and the Brisk Menu developers. Thanks!
 
-[![Coverity Scan](https://img.shields.io/coverity/scan/11139.svg)](https://scan.coverity.com/projects/solus-project-brisk-menu) [![License](https://img.shields.io/badge/License-GPL%202.0-blue.svg)](https://opensource.org/licenses/GPL-2.0)
+![The menu](.github/main.png)
 
-brisk-menu is a modern and efficient menu designed to improve the MATE Desktop Environment with modern, first-class options.
+(The screenshots are from the original Brisk Menu.)
 
-The purpose of this project is to provide a usable menu as seen in other desktops without the bloat and performance issues.
+What's new since Brisk Menu 0.6.2
+---------------------------------
 
-brisk-menu is **distro-agnostic** and the reporting of portability issues is encouraged.
+ - Two menus on the same panel both work, the first one used to end up empty
+ - Change the menu button icon with a right click, and restore the default the same way
+ - Edit Menus opens Mozo first, then MenuLibre or Alacarte
+ - Launching an app's own action twice doesn't use freed memory anymore
+ - On Spaced Linux, right click an app for Properties, Uninstall, Check for Updates and Change Icon
 
-![screenshot](https://raw.githubusercontent.com/getsolus/brisk-menu/master/.github/main.png)
+Switching from Brisk Menu
+-------------------------
 
-brisk-menu is a **collaborative** project between [Solus](https://getsol.us/) and [Ubuntu MATE](https://ubuntu-mate.org/)
-
-![ubuntu_mate_logo](https://ubuntu-mate.org/images/get-involved/logo-guidelines/Main_Logo.png) ![solus_logo](https://build.getsol.us/logo.png)
+Only the name people see has changed. The program is still called `brisk-menu` inside, with the same applet ID and the same settings (`com.solus-project.brisk-menu`), so your panel, favourites and themes stay the way they are. It replaces Brisk Menu, so don't install both.
 
 Features
 --------
@@ -41,49 +45,37 @@ Features
  - Sidebar launcher support
  - GTK3 + CSS styling options
  - Fully correct `X11` WM integration (grab policy and window types)
+ - Change the button icon with a right click (and put the default back)
+ - More than one menu on the same panel
  - Not Python.
 
-**Planned**
+![Right click menu](.github/context.png)
 
-These planned features will be implemented in the future:
-
- - Settings UI to control further visual aspects (labels/icons/options)
- - Improved styling for the window edge + search entry.
-
-More will be added.
-
-![screenshot_context](https://raw.githubusercontent.com/getsolus/brisk-menu/master/.github/context.png)
-
-Building Brisk Menu
--------------------
-**Requirements:**
-
- * GTK 3.18 or greater
- * GTK 3.18 build of MATE 1.22 or greater
- * **Modern** `meson` (`0.40.x`+) and `ninja` (Ubuntu users should use xenial-backports)
-
-**Build Process:**
-
-```bash
-    meson --buildtype plain build --prefix=/usr
-    ninja -C build -j$(($(getconf _NPROCESSORS_ONLN)+1))
-    sudo ninja -C build install
-````
-
-**Development on Solus:**
-
-```bash
-    meson build --buildtype debugoptimized --prefix=/usr --sysconfdir=/etc --libdir=/usr/lib64 --libexecdir=/usr/lib64/brisk-menu
-    ninja -C build -j$(($(getconf _NPROCESSORS_ONLN)+1))
-    sudo ninja -C build install
-```
-
-License
+Building
 --------
 
-Copyright © 2016-2020 Brisk Menu Developers
+You need GTK 3.18 or newer, MATE 1.22 or newer (with the panel applet, menu and notify development files), `meson` and `ninja`.
 
-`brisk-menu` is available under the terms of the `GPL-2.0` license.
+```bash
+git clone --recurse-submodules https://github.com/crhy/brhysk-menu
+cd brhysk-menu
+meson setup build --buildtype plain --prefix=/usr
+ninja -C build
+sudo ninja -C build install
+```
+
+Bugs
+----
+
+Found one? [Open an issue here](https://github.com/crhy/brhysk-menu/issues), on any distro.
+
+License
+-------
+
+Copyright © 2016-2020 Brisk Menu Developers
+Copyright © 2026 rhY Thornton and Spaced Linux contributors
+
+Brhysk Menu is available under the terms of the `GPL-2.0` license, same as Brisk Menu.
 
 The `brisk_system-log-out-symbolic.svg` icon is a copy of `application-exit-symbolic.svg`
 to use within Brisk.

@@ -463,18 +463,17 @@ static void brisk_menu_applet_notify_fail(const gchar *title, const gchar *body)
 }
 
 void brisk_menu_applet_show_about(__brisk_unused__ GtkAction *action,
-                                  BriskMenuApplet *applet)
+                                  __brisk_unused__ BriskMenuApplet *applet)
 {
-        static const gchar *copyright_string = "Copyright © 2016-2020 Brisk Menu Developers";
-        autofree(gchar) *icon_name = NULL;
-
-        icon_name = g_settings_get_string(applet->settings, "icon-name");
-        if (g_str_equal(icon_name, "")) {
-                g_free(icon_name);
-                icon_name = g_strdup("start-here");
-        }
+        static const gchar *copyright_string =
+            "Copyright © 2016-2020 Brisk Menu Developers\n"
+            "Copyright © 2026 rhY Thornton and Spaced Linux contributors";
 
         gtk_show_about_dialog(NULL,
+                              "program-name",
+                              "Brhysk Menu",
+                              "comments",
+                              _("The menu of Spaced Linux.\nIt continues Brisk Menu by Solus and Ubuntu MATE."),
                               "authors",
                               brisk_developers,
                               "copyright",
@@ -482,13 +481,13 @@ void brisk_menu_applet_show_about(__brisk_unused__ GtkAction *action,
                               "license-type",
                               GTK_LICENSE_GPL_2_0,
                               "logo-icon-name",
-                              icon_name,
+                              "brhysk-menu",
                               "version",
                               PACKAGE_VERSION,
                               "website",
                               PACKAGE_URL,
                               "website-label",
-                              "Solus Project",
+                              "Spaced Linux",
                               NULL);
 }
 

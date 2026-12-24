@@ -1,7 +1,7 @@
 project(
     'brisk-menu',
     ['c'],
-    version: '0.6.2',
+    version: '0.7.0',
     license: [
         'GPL-2.0',
         'CC-BY-SA-4.0',
@@ -82,7 +82,7 @@ cdata = configuration_data()
 
 # General options..
 cdata.set_quoted('PACKAGE_VERSION', meson.project_version())
-cdata.set_quoted('PACKAGE_URL', 'https://getsol.us')
+cdata.set_quoted('PACKAGE_URL', 'https://spacedlinux.com')
 
 # Ensure locales will work
 cdata.set_quoted('GETTEXT_PACKAGE', meson.project_name())

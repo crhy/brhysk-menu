@@ -1,10 +1,10 @@
 [Applet Factory]
 Id=BriskMenuFactory
 Location=@LIBEXECDIR@/brisk-menu
-Name=Brisk Menu Factory
-Description=Brisk Menu Factory
+Name=Brhysk Menu Factory
+Description=Brhysk Menu Factory
 
 [BriskMenu]
-Name=Brisk Menu
-Description=An efficient menu for the MATE desktop
-Icon=start-here
+Name=Brhysk Menu
+Description=The fast menu of Spaced Linux, for every MATE desktop
+Icon=brhysk-menu
