@@ -86,9 +86,13 @@ static void brisk_menu_sidebar_scroller_get_preferred_height(GtkWidget *widget, 
         gint applet_x, applet_y = 0;
         gint mon = 0;
 
-        /* Find out where we are on screen */
+        /* Find out where we are on screen. Before the first size negotiation
+         * the scroller has no window of its own yet; assume the primary
+         * monitor instead of letting gdk_window_get_origin() fail. */
         window = gtk_widget_get_window(widget);
-        gdk_window_get_origin(window, &applet_x, &applet_y);
+        if (window != NULL) {
+                gdk_window_get_origin(window, &applet_x, &applet_y);
+        }
 
         /* Grab the geometry for the monitor we're currently on */
         screen = gtk_widget_get_screen(widget);

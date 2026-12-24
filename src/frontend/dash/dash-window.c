@@ -94,7 +94,9 @@ static void brisk_dash_window_update_screen_position(BriskMenuWindow *self)
 
         /* Find out where we are on screen */
         window = gtk_widget_get_window(self->relative_to);
-        gdk_window_get_origin(window, &relative_x, &relative_y);
+        if (window != NULL) {
+                gdk_window_get_origin(window, &relative_x, &relative_y);
+        }
 
         /* Grab the geometry for the monitor we're currently on */
         screen = gtk_widget_get_screen(self->relative_to);

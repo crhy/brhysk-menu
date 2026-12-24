@@ -8,6 +8,16 @@ app_actions_test = executable(
     ],
 )
 
+window_test = executable(
+    'window-test',
+    sources: [
+        'window-test.c',
+    ],
+    dependencies: [
+        link_libfrontend,
+    ],
+)
+
 # GTK initialises fontconfig, which leaks its cache on shutdown under a
 # headless X server; that third-party noise is not brhysk-menu's. Leak
 # detection is verified separately against the backend code.
@@ -26,6 +36,22 @@ else
     test(
         'app-actions',
         app_actions_test,
+        env: test_env,
+    )
+endif
+
+# The scroller measures itself before GTK realizes its window; needs a display.
+if xvfb_run.found()
+    test(
+        'window-critical',
+        xvfb_run,
+        args: ['-a', window_test],
+        env: test_env,
+    )
+else
+    test(
+        'window-critical',
+        window_test,
         env: test_env,
     )
 endif
