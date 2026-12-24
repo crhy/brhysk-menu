@@ -12,6 +12,7 @@
 #pragma once
 
 BRISK_BEGIN_PEDANTIC
+#include <gio/gio.h>
 #include <glib.h>
 BRISK_END_PEDANTIC
 
@@ -77,6 +78,21 @@ gchar *brisk_app_actions_desktop_id(const gchar *desktop_file);
 BriskAppOwner *brisk_app_actions_find_owner(const gchar *desktop_file);
 
 /**
+ * Callback for the asynchronous owner lookup: receives a BriskAppOwner the
+ * caller owns (free with brisk_app_owner_free()), kind BRISK_APP_OWNER_NONE
+ * when nothing owns the application.
+ */
+typedef void (*BriskOwnerFound)(BriskAppOwner *owner, gpointer user_data);
+
+/**
+ * Find the owner without blocking: runs flatpak info and the package owner
+ * queries through GSubprocess callbacks. The callback fires once, with the
+ * owner. cancellable may be NULL.
+ */
+void brisk_app_actions_find_owner_async(const gchar *desktop_file, GCancellable *cancellable,
+                                        BriskOwnerFound callback, gpointer user_data);
+
+/**
  * Does an override of ours exist for this desktop file?
  */
 gboolean brisk_app_actions_has_custom_icon(const gchar *desktop_file);
@@ -88,6 +104,19 @@ gboolean brisk_app_actions_has_custom_icon(const gchar *desktop_file);
 void brisk_app_actions_run(BriskAppAction action, const gchar *desktop_file);
 
 /* Testable pieces, no GTK and no real package managers involved */
+
+/**
+ * The Name of a desktop file, or fallback when missing. Handles quotes,
+ * spaces and leading dashes in the name.
+ */
+gchar *brisk_app_name(const gchar *desktop_file, gchar *fallback);
+
+/**
+ * The real reason a removal failed, from the subprocess stdout and stderr
+ * (each ONE string). Spaced Update's line first, then apt's "E: " line, then
+ * the last output line. Caller frees with g_free().
+ */
+gchar *brisk_failure_reason(gchar *stdout_buf, gchar *stderr_buf);
 
 /**
  * Package name out of an owner query's stdout, NULL when not owned.
