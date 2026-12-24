@@ -46,6 +46,11 @@
       <summary>Keyboard shortcut</summary>
       <description>Accelerator key for opening and closing the menu.</description>
     </key>
+    <key type="s" name="menu-icon">
+      <default>'start-here-symbolic'</default>
+      <summary>Menu button icon</summary>
+      <description>Icon theme name or absolute path to an image file.</description>
+    </key>
     <key type="s" name="label-text">
       <default>""</default>
       <summary>Button label text</summary>

@@ -55,6 +55,22 @@ static const GtkActionEntry brisk_actions[] = { {
                                                     G_CALLBACK(brisk_menu_applet_edit_menus),
                                                 },
                                                 {
+                                                    "ResetMenuIcon",
+                                                    GTK_STOCK_REVERT_TO_SAVED,
+                                                    N_("Restore Default Menu Icon"),
+                                                    NULL,
+                                                    NULL,
+                                                    G_CALLBACK(brisk_menu_applet_reset_icon),
+                                                },
+                                                {
+                                                    "ChangeMenuIcon",
+                                                    GTK_STOCK_EDIT,
+                                                    N_("Change Menu _Icon"),
+                                                    NULL,
+                                                    NULL,
+                                                    G_CALLBACK(brisk_menu_applet_change_icon),
+                                                },
+                                                {
                                                     "ShowAbout",
                                                     GTK_STOCK_ABOUT,
                                                     N_("_About"),
@@ -71,6 +87,8 @@ G_GNUC_END_IGNORE_DEPRECATIONS
  */
 #define BRISK_MENU_XML                                                                             \
         "<menuitem name=\"Edit Menus\" action=\"EditMenus\" />"                                    \
+        "<menuitem name=\"Change Menu Icon\" action=\"ChangeMenuIcon\" />" \
+        "<menuitem name=\"Restore Default Menu Icon\" action=\"ResetMenuIcon\" />" \
         "<menuitem name=\"About\" action=\"ShowAbout\" />"
 
 static gboolean brisk_menu_applet_factory(MatePanelApplet *applet, const gchar *id,

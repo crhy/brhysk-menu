@@ -105,6 +105,11 @@ void brisk_menu_applet_init_settings(BriskMenuApplet *self)
                          self);
 
         g_signal_connect(self->settings,
+                         "changed::menu-icon",
+                         G_CALLBACK(brisk_menu_applet_settings_changed),
+                         self);
+
+        g_signal_connect(self->settings,
                          "changed::window-type",
                          G_CALLBACK(brisk_menu_applet_settings_changed),
                          self);
@@ -150,6 +155,7 @@ static void brisk_menu_applet_init(BriskMenuApplet *self)
         /* Image appears first always */
         image = gtk_image_new_from_icon_name("start-here-symbolic", GTK_ICON_SIZE_MENU);
         self->image = image;
+        brisk_menu_applet_settings_changed(self->settings, "menu-icon", self);
         gtk_box_pack_start(GTK_BOX(layout), image, FALSE, FALSE, 0);
         gtk_widget_set_margin_end(image, 4);
         gtk_widget_set_halign(image, GTK_ALIGN_START);
@@ -286,6 +292,17 @@ static void brisk_menu_applet_settings_changed(GSettings *settings, const gchar 
                 } else {
                         gtk_label_set_text(GTK_LABEL(self->label), value);
                 }
+        } else if (g_str_equal(key, "menu-icon")) {
+                gchar *value = g_settings_get_string(settings, key);
+                GIcon *icon = g_icon_new_for_string(value, NULL);
+                if (icon) {
+                        gtk_image_set_from_gicon(GTK_IMAGE(self->image), icon, GTK_ICON_SIZE_MENU);
+                        g_object_unref(icon);
+                } else {
+                        gtk_image_set_from_icon_name(GTK_IMAGE(self->image),
+                                                     "start-here-symbolic", GTK_ICON_SIZE_MENU);
+                }
+                g_free(value);
         } else if (g_str_equal(key, "window-type")) {
                 gtk_widget_hide(self->menu);
                 g_clear_pointer(&self->menu, gtk_widget_destroy);
@@ -341,6 +358,47 @@ static void brisk_menu_applet_change_size(MatePanelApplet *applet, guint size)
         }
 
         gtk_image_set_pixel_size(GTK_IMAGE(self->image), final_size);
+}
+
+void brisk_menu_applet_reset_icon(__brisk_unused__ GtkAction *action, BriskMenuApplet *self)
+{
+        g_settings_reset(self->settings, "menu-icon");
+}
+
+/* Store the user's file separately from the theme's start-here icon. */
+void brisk_menu_applet_change_icon(__brisk_unused__ GtkAction *action, BriskMenuApplet *self)
+{
+        GtkWidget *dialog;
+        GtkFileFilter *filter;
+        gint response;
+
+        g_object_ref(self);
+        dialog = gtk_file_chooser_dialog_new(_("Choose Menu Icon"), NULL,
+                                             GTK_FILE_CHOOSER_ACTION_OPEN,
+                                             _("_Cancel"), GTK_RESPONSE_CANCEL,
+                                             _("_Open"), GTK_RESPONSE_ACCEPT, NULL);
+        filter = gtk_file_filter_new();
+        gtk_file_filter_set_name(filter, _("Images"));
+        gtk_file_filter_add_pixbuf_formats(filter);
+        gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+        response = gtk_dialog_run(GTK_DIALOG(dialog));
+        if (response == GTK_RESPONSE_ACCEPT) {
+                gchar *filename = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+                GError *error = NULL;
+                GdkPixbuf *image = filename ? gdk_pixbuf_new_from_file_at_scale(filename, 256, 256,
+                                                                              TRUE, &error) : NULL;
+                if (image) {
+                        g_settings_set_string(self->settings, "menu-icon", filename);
+                        g_object_unref(image);
+                } else {
+                        brisk_menu_applet_notify_fail(_("Cannot load menu icon"),
+                                                     error ? error->message : _("Select an image file"));
+                }
+                g_clear_error(&error);
+                g_free(filename);
+        }
+        gtk_widget_destroy(dialog);
+        g_object_unref(self);
 }
 
 void brisk_menu_applet_edit_menus(__brisk_unused__ GtkAction *action, BriskMenuApplet *self)
