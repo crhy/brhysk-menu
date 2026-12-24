@@ -18,7 +18,7 @@ What's new since Brisk Menu 0.6.2
  - Change the menu button icon with a right click, and restore the default the same way
  - Edit Menus opens Mozo first, then MenuLibre or Alacarte
  - Launching an app's own action twice doesn't use freed memory anymore
- - On Spaced Linux, right click an app for Properties, Uninstall, Check for Updates and Change Icon
+ - Right click an app for Properties, Change Icon, Uninstall and Check for Updates, done by the menu itself on any distro (apt, dnf, zypper, pacman, eopkg and Flatpak)
 
 Switching from Brisk Menu
 -------------------------
