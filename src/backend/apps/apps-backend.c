@@ -126,6 +126,46 @@ static const gchar *brisk_apps_backend_get_display_name(__brisk_unused__ BriskBa
         return _("Applications");
 }
 
+typedef struct {
+        GSimpleAction *uninstall;
+        GSimpleAction *updates;
+        GCancellable *cancellable;
+        GActionGroup *group;
+        BriskAppOwner owner;
+} BriskPendingOwner;
+
+static void brisk_apps_backend_owner_found(BriskAppOwner *owner, gpointer user_data)
+{
+        BriskPendingOwner *po = user_data;
+
+        po->owner = *owner;
+        owner->id = NULL;
+        owner->scope = NULL;
+
+        if (owner->kind != BRISK_APP_OWNER_NONE) {
+                if (po->uninstall) {
+                        g_simple_action_set_enabled(po->uninstall, TRUE);
+                }
+                if (po->updates) {
+                        g_simple_action_set_enabled(po->updates, TRUE);
+                }
+        }
+        g_object_set_data(G_OBJECT(po->group), "__pending-owner", NULL);
+        g_object_unref(po->cancellable);
+        g_free(po);
+}
+
+void brisk_apps_backend_cancel_pending_owner(GActionGroup *group)
+{
+        BriskPendingOwner *po = g_object_get_data(G_OBJECT(group), "__pending-owner");
+
+        /* The owner lookup callback owns and frees po; here we only cancel so
+         * a closed menu does not leave a lookup running. */
+        if (po) {
+                g_cancellable_cancel(po->cancellable);
+        }
+}
+
 static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskItem *item,
                                                   GActionGroup *group)
 {
@@ -188,18 +228,17 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
 
         const gchar *desktop_file = g_desktop_app_info_get_filename(info);
         if (desktop_file) {
-                autofree(BriskAppOwner) *owner = brisk_app_actions_find_owner(desktop_file);
-                gboolean has_owner = owner->kind != BRISK_APP_OWNER_NONE;
                 gboolean has_custom_icon = brisk_app_actions_has_custom_icon(desktop_file);
+                BriskPendingOwner *po = g_new0(BriskPendingOwner, 1);
+
+                po->cancellable = g_cancellable_new();
+                po->group = group;
 
                 for (guint i = 0; i < G_N_ELEMENTS(app_actions); i++) {
                         autofree(gchar) *action_id = NULL;
                         autofree(gchar) *menu_id = NULL;
                         autofree(GSimpleAction) *action = NULL;
 
-                        if (app_actions[i].needs_owner && !has_owner) {
-                                continue;
-                        }
                         if (app_actions[i].needs_custom_icon && !has_custom_icon) {
                                 continue;
                         }
@@ -216,11 +255,25 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
                                                g_strdup(desktop_file),
                                                g_free);
                         g_signal_connect(action,
-                                          "activate",
-                                          G_CALLBACK(brisk_apps_backend_launch_app_action),
-                                          backend);
+                                         "activate",
+                                         G_CALLBACK(brisk_apps_backend_launch_app_action),
+                                         backend);
+
+                        if (app_actions[i].needs_owner) {
+                                /* Disabled until the async owner lookup answers */
+                                g_simple_action_set_enabled(action, FALSE);
+                                if (g_strcmp0(app_actions[i].id, "uninstall") == 0) {
+                                        po->uninstall = action;
+                                } else if (g_strcmp0(app_actions[i].id, "check-updates") == 0) {
+                                        po->updates = action;
+                                }
+                        }
                         g_menu_append(ret, _(app_actions[i].label), menu_id);
                 }
+
+                g_object_set_data(G_OBJECT(group), "__pending-owner", po);
+                brisk_app_actions_find_owner_async(desktop_file, po->cancellable,
+                                                  brisk_apps_backend_owner_found, po);
         }
 
         g_object_unref(info);

@@ -16,6 +16,7 @@
 BRISK_BEGIN_PEDANTIC
 #include "menu-private.h"
 #include "menu-window.h"
+#include "backend/apps/apps-backend.h"
 #include <gtk/gtk.h>
 BRISK_END_PEDANTIC
 
@@ -34,7 +35,10 @@ static void brisk_menu_window_context_hide(GtkWidget *attached, GtkMenu *menu)
 {
         BriskMenuWindow *self = BRISK_MENU_WINDOW(attached);
 
-        /* Pop any existing action group */
+        /* Stop any owner lookup the menu started, then pop the action group */
+        if (self->context_group) {
+                brisk_apps_backend_cancel_pending_owner(self->context_group);
+        }
         gtk_widget_insert_action_group(attached, BRISK_ACTION_GROUP, NULL);
         gtk_widget_destroy(GTK_WIDGET(menu));
         self->context_group = NULL;

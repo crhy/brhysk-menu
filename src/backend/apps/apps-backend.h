@@ -33,6 +33,12 @@ GType brisk_apps_backend_get_type(void);
 
 BriskBackend *brisk_apps_backend_new(void);
 
+/**
+ * Cancel any owner lookup still running for a context menu's action group, so
+ * a closed menu does not leave one going.
+ */
+void brisk_apps_backend_cancel_pending_owner(GActionGroup *group);
+
 G_END_DECLS
 
 /*
