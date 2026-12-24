@@ -50,7 +50,9 @@ struct _BriskAppsBackendClass {
 struct _BriskAppsBackend {
         BriskBackend parent;
         GAppInfoMonitor *monitor;
+        guint monitor_handler_id;
         guint monitor_source_id;
+        guint idle_source_id;
         gboolean loaded;
         GSList *pending_sections;
 };
@@ -84,8 +86,6 @@ DEF_AUTOFREE(MateMenuTreeIter, matemenu_tree_iter_unref)
 DEF_AUTOFREE(MateMenuTree, g_object_unref)
 DEF_AUTOFREE(GDesktopAppInfo, g_object_unref)
 DEF_AUTOFREE(GError, g_error_free)
-
-BriskAppsBackend * BriskAppsBackendInstance = NULL;
 
 /**
  * Due to a glib weirdness we must fully invalidate the monitor's cache
@@ -223,6 +223,17 @@ static void brisk_apps_backend_dispose(GObject *obj)
 {
         BriskAppsBackend *self = BRISK_APPS_BACKEND(obj);
 
+        if (self->idle_source_id > 0) {
+                g_source_remove(self->idle_source_id);
+                self->idle_source_id = 0;
+        }
+        if (self->monitor_source_id > 0) {
+                g_source_remove(self->monitor_source_id);
+                self->monitor_source_id = 0;
+        }
+        if (self->monitor) {
+                g_signal_handler_disconnect(self->monitor, self->monitor_handler_id);
+        }
         g_clear_object(&self->monitor);
         brisk_apps_backend_reset_pending(self);
 
@@ -258,11 +269,10 @@ static void brisk_apps_backend_class_init(BriskAppsBackendClass *klazz)
 static void brisk_apps_backend_init(BriskAppsBackend *self)
 {
         self->monitor = g_app_info_monitor_get();
-        g_signal_connect_swapped(self->monitor,
-                                 "changed",
-                                 G_CALLBACK(brisk_apps_backend_changed),
-                                 self);
-        BriskAppsBackendInstance = self;
+        self->monitor_handler_id = g_signal_connect_swapped(self->monitor,
+                                                             "changed",
+                                                             G_CALLBACK(brisk_apps_backend_changed),
+                                                             self);
 }
 
 /**
@@ -280,8 +290,8 @@ static void brisk_apps_backend_changed(BriskAppsBackend *self, __brisk_unused__ 
 
         /* Push the change back until the very last event, wait 2 seconds and process it */
         if (self->monitor_source_id > 0) {
-                self->monitor_source_id = 0;
                 g_source_remove(self->monitor_source_id);
+                self->monitor_source_id = 0;
         }
 
         self->monitor_source_id = g_timeout_add_full(G_PRIORITY_LOW,
@@ -308,7 +318,10 @@ static gint brisk_apps_backend_sort_section(gconstpointer a, gconstpointer b)
  */
 static gboolean brisk_apps_backend_init_menus(BriskAppsBackend *self)
 {
-        self = BriskAppsBackendInstance;
+        /* This idle source runs once; forget its id so dispose will not try to
+         * remove an already-removed source. */
+        self->idle_source_id = 0;
+
         brisk_apps_backend_reset_pending(self);
 
         /* Now load them again */
@@ -422,7 +435,10 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
         self->loaded = TRUE;
 
         /* Load ourselves a bit later */
-        g_idle_add_full(G_PRIORITY_LOW, (GSourceFunc)brisk_apps_backend_init_menus, self, NULL);
+        self->idle_source_id = g_idle_add_full(G_PRIORITY_LOW,
+                                               (GSourceFunc)brisk_apps_backend_init_menus,
+                                               self,
+                                               NULL);
 
         /* Allow the monitor to now work */
         brisk_apps_backend_reset_monitor();
