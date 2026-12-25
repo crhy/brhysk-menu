@@ -13,7 +13,7 @@ leak:pango_
 leak:gtk_type
 leak:g_type_class_ref
 leak:_g_io_module_load
-# glib/GVariant internals that GTK and dconf leak on shutdown
-leak:libglib-2.0
-leak:libgobject-2.0
-leak:libgio-2.0
+# glib/GVariant internals that GTK and dconf leak on shutdown, named by
+# function so our own g_malloc allocations are still caught
+leak:g_variant
+leak:_g_gvariant

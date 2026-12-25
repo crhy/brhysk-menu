@@ -14,6 +14,7 @@
 #include "util.h"
 
 BRISK_BEGIN_PEDANTIC
+#include "brisk-resources.h"
 #include "dash/dash-window.h"
 #include "menu-window.h"
 #include <gtk/gtk.h>
@@ -114,6 +115,9 @@ int main(int argc, char **argv)
         gint before = 0, after = 0;
 
         gtk_init(&argc, &argv);
+        /* The dash window loads its CSS from the menu's GResource; register
+         * it or the import fails. */
+        brisk_resources_register_resource();
         stage_schema();
 
         /*

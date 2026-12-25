@@ -238,7 +238,7 @@ static gchar *brisk_spawn_capture(const gchar *const *argv, gint *status)
                 g_free(err);
                 return NULL;
         }
-        *status = g_subprocess_get_exit_status(sub);
+        *status = g_subprocess_get_if_exited(sub) ? g_subprocess_get_exit_status(sub) : -1;
         g_object_unref(sub);
         g_free(err);
         if (out) {
@@ -566,7 +566,9 @@ static void brisk_run_wait_done(GObject *obj, GAsyncResult *res, gpointer user_d
         gint status = -1;
 
         g_subprocess_wait_finish(sub, res, &error);
-        status = g_subprocess_get_exit_status(sub);
+        /* A cancelled lookup is killed by a signal: only an exited process
+         * has an exit status. */
+        status = g_subprocess_get_if_exited(sub) ? g_subprocess_get_exit_status(sub) : -1;
         g_object_unref(sub);
         rc->run_done(status, rc->stdout_buf, rc->stderr_buf, rc->user_data);
         g_free(rc);
@@ -627,6 +629,15 @@ static void brisk_owner_run_done(gint status, gchar *stdout_buf, gchar *stderr_b
 {
         BriskOwnerLookup *lk = user_data;
         g_free(stderr_buf);
+
+        /* A cancelled menu stops the lookup where it stands: deliver "no
+         * owner" instead of starting more doomed subprocesses. */
+        if (g_cancellable_is_cancelled(lk->cancellable)) {
+                lk->owner.kind = BRISK_APP_OWNER_NONE;
+                g_free(stdout_buf);
+                brisk_owner_deliver(lk);
+                return;
+        }
 
         if (lk->step == LOOKUP_FLATPAK_USER) {
                 g_free(stdout_buf);
@@ -900,7 +911,7 @@ static void brisk_removal_wait_done(GObject *obj, GAsyncResult *res, gpointer us
         gint status = -1;
 
         g_subprocess_wait_finish(sub, res, &error);
-        status = g_subprocess_get_exit_status(sub);
+        status = g_subprocess_get_if_exited(sub) ? g_subprocess_get_exit_status(sub) : -1;
         name_copy = g_strdup(ctx->name);
 
         if (status == 126) {
@@ -1457,7 +1468,7 @@ static void brisk_updates_wait_done(GObject *obj, GAsyncResult *res, gpointer us
         gint status = -1;
 
         g_subprocess_wait_finish(sub, res, &error);
-        status = g_subprocess_get_exit_status(sub);
+        status = g_subprocess_get_if_exited(sub) ? g_subprocess_get_exit_status(sub) : -1;
         name_copy = g_strdup(ctx->name);
 
         if (ctx->owner.kind == BRISK_APP_OWNER_FLATPAK) {

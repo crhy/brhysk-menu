@@ -40,9 +40,11 @@ APPLET_BIN=$PREFIX/libexec/brisk-menu
 log "applet binary: $APPLET_BIN"
 
 HOME=$STAGE/home
-mkdir -p "$HOME/.local/share/applications" "$HOME/.config/dconf" "$PREFIX/share/applications"
+mkdir -p "$HOME/.local/share/applications" "$HOME/.config/dconf" "$PREFIX/share/applications" "$STAGE/run"
 export HOME XDG_CONFIG_HOME=$HOME/.config XDG_CACHE_HOME=$HOME/.cache XDG_DATA_HOME=$HOME/.local/share
+export XDG_RUNTIME_DIR=$STAGE/run
 export XDG_DATA_DIRS=/usr/local/share:/usr/share
+export GTK_THEME=Adwaita
 export GSETTINGS_SCHEMA_DIR=$PREFIX/share/glib-2.0/schemas:/usr/share/glib-2.0/schemas
 glib-compile-schemas "$PREFIX/share/glib-2.0/schemas" || fail "compile schemas"
 
@@ -65,7 +67,7 @@ export DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address) 
 DISP=$(( (RANDOM % 10) + 40 ))
 export DISPLAY=:$DISP
 Xvfb :$DISP -screen 0 1280x800x24 >/dev/null 2>&1 & XVFB_PID=$!
-sleep 1
+wait_for 6 test -S "/tmp/.X11-unix/X$DISP" || fail "Xvfb :$DISP did not start"
 
 gsettings set org.mate.panel toplevel-id-list "['top-panel']"
 gsettings set org.mate.panel object-id-list "['brisk-a','brisk-b']"
@@ -100,11 +102,16 @@ log "applet binary confirmed via /proc/$APPLET_PID/exe"
 
 mate-panel >"$STAGE/mp.log" 2>&1 & PANEL_PID=$!
 python3 "$REPO/tests/panel-host.py" >"$STAGE/host.log" 2>&1 & HOST_PID=$!
-sleep 5
+wait_for 10 sh -c 'xdotool search --name BriskPanel0 >/dev/null && xdotool search --name BriskPanel1 >/dev/null'
 
 W0=$(xdotool search --name "BriskPanel0" | head -1)
 W1=$(xdotool search --name "BriskPanel1" | head -1)
-[ -n "$W0" ] && [ -n "$W1" ] || fail "menu host windows missing"
+if [ -z "$W0" ] || [ -z "$W1" ]; then
+    log "host log:"; sed 's/^/[smoke] host /' "$STAGE/host.log" >&2
+    log "panel log:"; sed 's/^/[smoke] panel /' "$STAGE/mp.log" >&2
+    log "window list:"; xwininfo -root -tree 2>&1 | sed 's/^/[smoke] win /' >&2
+    fail "menu host windows missing"
+fi
 eval "$(xdotool getwindowgeometry --shell "$W0")"; X0=$X; Y0=$Y
 eval "$(xdotool getwindowgeometry --shell "$W1")"; X1=$X; Y1=$Y
 

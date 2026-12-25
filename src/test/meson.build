@@ -45,6 +45,7 @@ monitor_test = executable(
     ],
     dependencies: [
         link_libfrontend,
+        link_libresources,
     ],
 )
 
@@ -81,13 +82,19 @@ test_env = {
 }
 
 # The end-to-end removal test drives real GTK dialogs, so it needs a display.
+# Every GUI test runs in a private Xvfb with a hermetic environment (fixed
+# screen size, own HOME and XDG_RUNTIME_DIR, Adwaita theme) through
+# tests/under-xvfb.sh, so the result does not depend on the host.
 xvfb_run = find_program('xvfb-run', required: false)
 dbus_run_session = find_program('dbus-run-session', required: false)
+under_xvfb = find_program('under-xvfb.sh',
+                          dirs: [meson.project_source_root() / 'tests'],
+                          required: true)
 if xvfb_run.found()
     test(
         'app-actions',
-        xvfb_run,
-        args: ['-a', app_actions_test],
+        under_xvfb,
+        args: ['--', app_actions_test],
         env: test_env,
     )
 else
@@ -102,8 +109,8 @@ endif
 if xvfb_run.found()
     test(
         'window-critical',
-        xvfb_run,
-        args: ['-a', window_test],
+        under_xvfb,
+        args: ['--', window_test],
         env: test_env,
     )
 else
@@ -125,21 +132,12 @@ dark_theme_env = {
     'BRISK_SCHEMA': join_paths(meson.source_root(), 'data',
                                'com.solus-project.brisk-menu.gschema.xml'),
 }
-if xvfb_run.found() and dbus_run_session.found()
-    test(
-        'dark-theme',
-        dbus_run_session,
-        args: ['--', xvfb_run, '-a', dark_theme_test],
-        env: dark_theme_env,
-    )
-else
-    test(
-        'dark-theme',
-        xvfb_run,
-        args: ['-a', dark_theme_test],
-        env: dark_theme_env,
-    )
-endif
+test(
+    'dark-theme',
+    under_xvfb,
+    args: ['--dbus', '--', dark_theme_test],
+    env: dark_theme_env,
+)
 
 # The backend watches directories through inotify alone, so no display is needed.
 test(
@@ -153,8 +151,8 @@ test(
 if xvfb_run.found()
     test(
         'monitor',
-        xvfb_run,
-        args: ['-a', monitor_test],
+        under_xvfb,
+        args: ['--', monitor_test],
         env: dark_theme_env,
     )
 else
@@ -168,17 +166,9 @@ endif
 # A panel restart destroys and re-creates the applet; the menu must survive and
 # the screen signal of the destroyed applet must not fire. The applet embeds on
 # the session bus, so it needs a display and a private bus.
-if xvfb_run.found() and dbus_run_session.found()
-    test(
-        'restart',
-        dbus_run_session,
-        args: ['--', xvfb_run, '-a', restart_test],
-        env: dark_theme_env,
-    )
-else
-    test(
-        'restart',
-        restart_test,
-        env: dark_theme_env,
-    )
-endif
+test(
+    'restart',
+    under_xvfb,
+    args: ['--dbus', '--', restart_test],
+    env: dark_theme_env,
+)
