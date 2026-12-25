@@ -4,6 +4,7 @@ libbackend_sources = [
     'section.c',
     'all-items/all-backend.c',
     'all-items/all-section.c',
+    'apps/app-actions.c',
     'apps/apps-backend.c',
     'apps/apps-item.c',
     'apps/apps-section.c',
@@ -15,6 +16,7 @@ libbackend_sources = [
 libbackend_dependencies = [
     dep_mate_menu,
     dep_gio_unix,
+    dep_gtk3,
 ]
 
 libbackend_includes = [

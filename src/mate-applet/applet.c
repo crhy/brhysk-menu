@@ -32,6 +32,10 @@ static gint icon_sizes[] = { 16, 24, 32, 48, 64, 96, 128, 256 };
 
 DEF_AUTOFREE(NotifyNotification, g_object_unref)
 
+/* Counted so the restart test can see that a destroyed applet's screen
+ * connection is gone and only the live applet re-places its menu. */
+guint brisk_menu_applet_monitors_fired = 0;
+
 /**
  * Handle showing of the menu
  */
@@ -39,6 +43,7 @@ static gboolean button_press_cb(BriskMenuApplet *self, GdkEvent *event, gpointer
 static void brisk_menu_applet_change_orient(MatePanelApplet *applet, MatePanelAppletOrient orient);
 static void brisk_menu_applet_change_size(MatePanelApplet *applet, guint size);
 static void brisk_menu_applet_change_menu_orient(BriskMenuApplet *self);
+static void brisk_menu_applet_monitors_changed(GdkScreen *screen, BriskMenuApplet *self);
 
 static gboolean brisk_menu_applet_startup(BriskMenuApplet *self);
 static void brisk_menu_applet_create_window(BriskMenuApplet *self);
@@ -189,6 +194,18 @@ static void brisk_menu_applet_init(BriskMenuApplet *self)
         mate_panel_applet_set_flags(MATE_PANEL_APPLET(self), MATE_PANEL_APPLET_EXPAND_MINOR);
         mate_panel_applet_set_background_widget(MATE_PANEL_APPLET(self), GTK_WIDGET(self));
 
+        /* Re-place the menu when the screen geometry changes under it.
+         * connect_object drops the connection when the applet is destroyed, so a
+         * panel restart does not leave a stale handler pointing at freed memory. */
+        {
+                GdkScreen *screen = gtk_widget_get_screen(GTK_WIDGET(self));
+                if (screen != NULL) {
+                        g_signal_connect_object(screen, "monitors-changed",
+                                                G_CALLBACK(brisk_menu_applet_monitors_changed),
+                                                self, 0);
+                }
+        }
+
         /* Wait for mate-panel to do its thing and tell us the orientation */
         g_idle_add((GSourceFunc)brisk_menu_applet_startup, self);
 }
@@ -238,6 +255,19 @@ static void brisk_menu_applet_create_window(BriskMenuApplet *self)
         /* Now that the menu is initialised, we can tell it to update to our current
          * orientation, so that automatic position is correct on first start */
         brisk_menu_applet_change_menu_orient(self);
+}
+
+/**
+ * Re-position and resize an open menu when the screen geometry changes
+ * (resolution or scale change), so it does not keep stale geometry.
+ */
+static void brisk_menu_applet_monitors_changed(__brisk_unused__ GdkScreen *screen,
+                                               BriskMenuApplet *self)
+{
+        brisk_menu_applet_monitors_fired++;
+        if (self->menu != NULL && gtk_widget_get_visible(self->menu)) {
+                brisk_menu_window_update_screen_position(BRISK_MENU_WINDOW(self->menu));
+        }
 }
 
 /**

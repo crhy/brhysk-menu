@@ -9,8 +9,6 @@ Brhysk Menu is a fork of [Brisk Menu](https://github.com/getsolus/brisk-menu) by
 
 ![The menu](.github/main.png)
 
-(The screenshots are from the original Brisk Menu.)
-
 What's new since Brisk Menu 0.6.2
 ---------------------------------
 
@@ -18,7 +16,7 @@ What's new since Brisk Menu 0.6.2
  - Change the menu button icon with a right click, and restore the default the same way
  - Edit Menus opens Mozo first, then MenuLibre or Alacarte
  - Launching an app's own action twice doesn't use freed memory anymore
- - On Spaced Linux, right click an app for Properties, Uninstall, Check for Updates and Change Icon
+ - Right click an app for Properties, Change Icon, Uninstall and Check for Updates, done by the menu itself on any distro (apt, dnf, zypper, pacman, eopkg and Flatpak)
 
 Switching from Brisk Menu
 -------------------------
@@ -35,7 +33,7 @@ Features
  - Modular backend design split from the frontend, allowing new backends in future
    (hint: the frontend is not tied to `.desktop` files)
  - Context menus for `.desktop` actions (incognito mode, etc.)
- - Pin shortcuts to the `Favourites` backend and directly to the desktop using the context menu (unpin too!)
+ - Pin shortcuts to the `Favorites` backend and directly to the desktop using the context menu (unpin too!)
  - Configurable label (hide/text)
  - Automatically adapt to vertical panels
  - Automatically reload
@@ -57,7 +55,7 @@ Building
 You need GTK 3.18 or newer, MATE 1.22 or newer (with the panel applet, menu and notify development files), `meson` and `ninja`.
 
 ```bash
-git clone --recurse-submodules https://github.com/crhy/brhysk-menu
+git clone https://github.com/crhy/brhysk-menu
 cd brhysk-menu
 meson setup build --buildtype plain --prefix=/usr
 ninja -C build

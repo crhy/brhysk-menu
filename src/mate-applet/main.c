@@ -23,8 +23,39 @@ BRISK_BEGIN_PEDANTIC
 BRISK_END_PEDANTIC
 
 DEF_AUTOFREE(GtkActionGroup, g_object_unref)
+DEF_AUTOFREE(GSettings, g_object_unref)
+DEF_AUTOFREE(gchar, g_free)
 
 static gboolean notify_had_init = FALSE;
+
+/**
+ * The dark-theme key used to be a boolean. Carry an explicit true/false over
+ * to the string key once, so existing settings keep working with the new
+ * "auto" value. dconf absent (memory backend) simply skips this.
+ */
+static void brisk_migrate_dark_theme(void)
+{
+        autofree(gchar) *out = NULL;
+        autofree(gchar) *err = NULL;
+        autofree(GSettings) *settings = NULL;
+        gint status = 0;
+        gchar *argv[] = { "dconf", "read", "/com/solus-project/brisk-menu/dark-theme", NULL };
+
+        if (!g_spawn_sync(NULL, argv, NULL,
+                          (GSpawnFlags)G_SPAWN_SEARCH_PATH, NULL,
+                          NULL, &out, &err, &status, NULL)) {
+                return;
+        }
+        if (status != 0 || out == NULL) {
+                return;
+        }
+
+        g_strchomp(out);
+        if (g_str_equal(out, "true") || g_str_equal(out, "false")) {
+                settings = g_settings_new("com.solus-project.brisk-menu");
+                g_settings_set_string(settings, "dark-theme", out);
+        }
+}
 
 /**
  * We have no .ctor in the .a file - so it doesn't link
@@ -105,6 +136,8 @@ static gboolean brisk_menu_applet_factory(MatePanelApplet *applet, const gchar *
         if (home) {
                 ret = chdir(home);
         }
+
+        brisk_migrate_dark_theme();
 
         if (!notify_had_init) {
                 notify_init(_("Brhysk Menu"));

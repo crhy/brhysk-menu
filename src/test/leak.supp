@@ -1,0 +1,21 @@
+# Third-party library leaks under headless GTK/Xvfb.
+# fontconfig caches its config on init and never frees it on shutdown.
+leak:FcValueSave
+leak:FcFont
+leak:FcConfig
+leak:FcObject
+leak:FcCase
+leak:FcFreetypeFace
+leak:libfontconfig
+# pango font map
+leak:pango_
+# GTK type system and icon cache
+leak:gtk_type
+leak:g_type_class_ref
+leak:_g_io_module_load
+# glib/GVariant internals that GTK and dconf leak on shutdown, named by
+# function so our own heap allocations are still caught
+leak:g_variant
+leak:_g_gvariant
+# GVfs D-Bus backend singletons created by GFile operations, never freed
+leak:libgvfsdbus

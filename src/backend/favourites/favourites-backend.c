@@ -55,7 +55,7 @@ static const gchar *brisk_favourites_backend_get_id(__brisk_unused__ BriskBacken
 static const gchar *brisk_favourites_backend_get_display_name(
     __brisk_unused__ BriskBackend *backend)
 {
-        return _("Favourites");
+        return _("Favorites");
 }
 
 static GMenu *brisk_favourites_backend_get_item_actions(BriskBackend *backend, BriskItem *item,
@@ -73,11 +73,11 @@ static GMenu *brisk_favourites_backend_get_item_actions(BriskBackend *backend, B
 
         if (brisk_favourites_backend_is_pinned(self, item)) {
                 g_menu_append(ret,
-                              _("Unpin from favourites menu"),
+                              _("Unpin from favorites menu"),
                               "brisk-context-items.favourites.unpin");
         } else {
                 g_menu_append(ret,
-                              _("Pin to favourites menu"),
+                              _("Pin to favorites menu"),
                               "brisk-context-items.favourites.pin");
         }
 

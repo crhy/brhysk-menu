@@ -139,8 +139,12 @@ gboolean brisk_menu_window_setup_session(BriskMenuWindow *self)
                 goto saver_init;
         }
 
-        /* Set sensitive according to policy */
-        gnome_session_manager_call_can_shutdown_sync(self->session, &can_shutdown, NULL, NULL);
+        /* Set sensitive according to policy. Only call when the name has an
+         * owner: on glib's no-owner error path the floating request variant
+         * of the generated call is leaked (gdbusproxy.c does not consume it). */
+        if (g_dbus_proxy_get_name_owner(G_DBUS_PROXY(self->session)) != NULL) {
+                gnome_session_manager_call_can_shutdown_sync(self->session, &can_shutdown, NULL, NULL);
+        }
 
 saver_init:
         self->saver =

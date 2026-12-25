@@ -14,6 +14,7 @@
 #include "util.h"
 
 BRISK_BEGIN_PEDANTIC
+#include "app-actions.h"
 #include "apps-backend.h"
 #include "apps-item.h"
 #include "apps-section.h"
@@ -40,6 +41,12 @@ BRISK_END_PEDANTIC
  */
 #define BRISK_RELOAD_TIME 2000
 
+/**
+ * When no file monitor is available for a directory we rescan it this often
+ * instead, so a directory or desktop file appearing later is still noticed
+ */
+#define BRISK_POLL_TIME 500
+
 struct _BriskAppsBackendClass {
         BriskBackendClass parent_class;
 };
@@ -54,10 +61,31 @@ struct _BriskAppsBackend {
         guint monitor_source_id;
         guint idle_source_id;
         gboolean loaded;
+        gboolean startup;
         GSList *pending_sections;
+        GSList *dir_monitors;
+        GSList *poll_dirs;
+        guint poll_source_id;
 };
 
 G_DEFINE_TYPE(BriskAppsBackend, brisk_apps_backend, BRISK_TYPE_BACKEND)
+
+/**
+ * A directory we could not put a file monitor on; we watch its entry count and
+ * treat a change as a reload trigger
+ */
+typedef struct {
+        gchar *path;
+        gint last_count;
+} BriskPollDir;
+
+static void brisk_poll_dir_free(gpointer data)
+{
+        BriskPollDir *dir = data;
+
+        g_free(dir->path);
+        g_free(dir);
+}
 
 typedef gchar *gstrv;
 DEF_AUTOFREE(gstrv, g_strfreev)
@@ -70,16 +98,23 @@ static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
                                             MateMenuTreeDirectory *root);
 static void brisk_apps_backend_changed(BriskAppsBackend *backend, gpointer v);
 static gboolean brisk_apps_backend_reload(BriskAppsBackend *backend);
+static void brisk_apps_backend_dir_changed(GFileMonitor *fm, GFile *file, GFile *other,
+                                           GFileMonitorEvent event, BriskAppsBackend *self);
+static gint brisk_apps_backend_count_dir(BriskPollDir *dir);
+static gboolean brisk_apps_backend_poll(BriskAppsBackend *self);
+static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self);
+static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self);
 static void brisk_apps_backend_launch_action(GSimpleAction *action, GVariant *parameter,
                                              BriskBackend *backend);
-static void brisk_apps_backend_launch_spaced_action(GSimpleAction *action, GVariant *parameter,
-                                                    BriskBackend *backend);
-
-/* Helper from Spaced Linux, the extra actions are hidden without it */
-#define SPACED_APP_ACTION "/usr/local/bin/spaced-app-action"
+static void brisk_apps_backend_launch_app_action(GSimpleAction *action, GVariant *parameter,
+                                                 BriskBackend *backend);
 
 DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GSList, g_slist_free)
+DEF_AUTOFREE(GFile, g_object_unref)
+DEF_AUTOFREE(GFileMonitor, g_object_unref)
+DEF_AUTOFREE(GFileEnumerator, g_object_unref)
+DEF_AUTOFREE(BriskAppOwner, brisk_app_owner_free)
 DEF_AUTOFREE(MateMenuTreeDirectory, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeEntry, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeIter, matemenu_tree_iter_unref)
@@ -94,6 +129,161 @@ DEF_AUTOFREE(GError, g_error_free)
 static inline void brisk_apps_backend_reset_monitor(void)
 {
         g_list_free_full(g_app_info_get_all(), g_object_unref);
+}
+
+/**
+ * GAppInfoMonitor only watches the application directories that exist when it
+ * starts. A directory that appears later - a Flatpak export directory created
+ * on first install, for instance - would never notify us. Watch the deepest
+ * existing ancestor of every candidate directory instead, so its creation is
+ * an event too.
+ */
+static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self)
+{
+        g_slist_free_full(self->dir_monitors, g_object_unref);
+        self->dir_monitors = NULL;
+
+        if (self->poll_source_id > 0) {
+                g_source_remove(self->poll_source_id);
+                self->poll_source_id = 0;
+        }
+        g_slist_free_full(self->poll_dirs, brisk_poll_dir_free);
+        self->poll_dirs = NULL;
+}
+
+static void brisk_apps_backend_watch_one_dir(BriskAppsBackend *self, const gchar *path)
+{
+        autofree(GFile) *file = NULL;
+        autofree(GFileMonitor) *fm = NULL;
+
+        file = g_file_new_for_path(path);
+
+        while (!g_file_query_exists(file, NULL)) {
+                autofree(GFile) *parent = NULL;
+
+                parent = g_file_get_parent(file);
+                if (parent == NULL) {
+                        return;
+                }
+
+                g_object_unref(file);
+                file = g_steal_pointer(&parent);
+        }
+
+        autofree(GError) *error = NULL;
+
+        fm = g_file_monitor_directory(file, G_FILE_MONITOR_NONE, NULL, &error);
+        if (fm == NULL) {
+                /* No file monitor is available for this directory (for instance the
+                 * machine has no inotify instances left). Poll it instead so a
+                 * directory or desktop file that appears later is still noticed. */
+                BriskPollDir *dir = g_new0(BriskPollDir, 1);
+
+                dir->path = g_strdup(path);
+                dir->last_count = -1;
+                self->poll_dirs = g_slist_append(self->poll_dirs, dir);
+
+                if (self->poll_source_id == 0) {
+                        self->poll_source_id = g_timeout_add_full(G_PRIORITY_LOW,
+                                                                 BRISK_POLL_TIME,
+                                                                 (GSourceFunc)brisk_apps_backend_poll,
+                                                                 self,
+                                                                 NULL);
+                }
+                return;
+        }
+
+        g_signal_connect(fm, "changed", G_CALLBACK(brisk_apps_backend_dir_changed), self);
+        self->dir_monitors = g_slist_prepend(self->dir_monitors, g_steal_pointer(&fm));
+}
+
+static gint brisk_apps_backend_count_dir(BriskPollDir *dir)
+{
+        autofree(GFile) *file = NULL;
+        gint count = 0;
+
+        file = g_file_new_for_path(dir->path);
+        if (g_file_query_exists(file, NULL)) {
+                autofree(GFileEnumerator) *enumerator = NULL;
+
+                enumerator = g_file_enumerate_children(file, "standard::name",
+                                                       G_FILE_QUERY_INFO_NONE, NULL, NULL);
+                if (enumerator != NULL) {
+                        GFileInfo *info = NULL;
+
+                        while ((info = g_file_enumerator_next_file(enumerator, NULL, NULL)) != NULL) {
+                                count++;
+                                g_object_unref(info);
+                        }
+                }
+        }
+
+        return count;
+}
+
+static gboolean brisk_apps_backend_poll(BriskAppsBackend *self)
+{
+        gboolean changed = FALSE;
+
+        for (GSList *elem = self->poll_dirs; elem; elem = elem->next) {
+                BriskPollDir *dir = elem->data;
+                gint count = brisk_apps_backend_count_dir(dir);
+
+                if (dir->last_count < 0) {
+                        dir->last_count = count;
+                } else if (dir->last_count != count) {
+                        dir->last_count = count;
+                        changed = TRUE;
+                }
+        }
+
+        if (changed) {
+                brisk_apps_backend_changed(self, NULL);
+        }
+
+        return G_SOURCE_CONTINUE;
+}
+
+static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self)
+{
+        autofree(gchar) *user_data = NULL;
+        autofree(gchar) *xdg_dirs = NULL;
+        autofree(gstrv) *xdg_parts = NULL;
+        GSList *candidates = NULL;
+        guint i = 0;
+
+        user_data = g_strdup(g_get_user_data_dir());
+        xdg_dirs = g_strdup(g_getenv("XDG_DATA_DIRS") ? g_getenv("XDG_DATA_DIRS")
+                                                    : "/usr/local/share:/usr/share");
+        xdg_parts = g_strsplit(xdg_dirs, ":", -1);
+
+        for (i = 0; xdg_parts[i] != NULL; i++) {
+                candidates = g_slist_append(candidates,
+                                           g_build_filename(xdg_parts[i], "applications", NULL));
+        }
+
+        /* Flatpak exports its desktop files outside the regular data dirs */
+        candidates = g_slist_append(candidates,
+                                   g_build_filename(user_data, "flatpak/exports/share/applications",
+                                                   NULL));
+        candidates = g_slist_append(candidates, g_strdup("/var/lib/flatpak/exports/share/applications"));
+        candidates = g_slist_append(candidates, g_build_filename(user_data, "applications", NULL));
+
+        for (GSList *elem = candidates; elem; elem = elem->next) {
+                brisk_apps_backend_watch_one_dir(self, elem->data);
+                g_free(elem->data);
+        }
+        g_slist_free(candidates);
+}
+
+static void brisk_apps_backend_dir_changed(__brisk_unused__ GFileMonitor *fm,
+                                           __brisk_unused__ GFile *file,
+                                           __brisk_unused__ GFile *other,
+                                           __brisk_unused__ GFileMonitorEvent event,
+                                           BriskAppsBackend *self)
+{
+        /* Same path as the app info monitor: debounce, then rebuild */
+        brisk_apps_backend_changed(self, NULL);
 }
 
 /**
@@ -127,18 +317,67 @@ static const gchar *brisk_apps_backend_get_display_name(__brisk_unused__ BriskBa
         return _("Applications");
 }
 
+typedef struct {
+        GSimpleAction *uninstall;
+        GSimpleAction *updates;
+        GCancellable *cancellable;
+        GActionGroup *group;
+        BriskAppOwner owner;
+} BriskPendingOwner;
+
+static void brisk_apps_backend_owner_found(BriskAppOwner *owner, gpointer user_data)
+{
+        BriskPendingOwner *po = user_data;
+
+        po->owner = *owner;
+        owner->id = NULL;
+        owner->scope = NULL;
+
+        if (owner->kind != BRISK_APP_OWNER_NONE) {
+                if (po->uninstall) {
+                        g_simple_action_set_enabled(po->uninstall, TRUE);
+                }
+                if (po->updates) {
+                        g_simple_action_set_enabled(po->updates, TRUE);
+                }
+        }
+        g_object_set_data(G_OBJECT(po->group), "__pending-owner", NULL);
+        g_object_unref(po->cancellable);
+        g_object_unref(po->group);
+        g_free(po->owner.id);
+        g_free(po->owner.scope);
+        brisk_app_owner_free(owner);
+        g_free(po);
+}
+
+void brisk_apps_backend_cancel_pending_owner(GActionGroup *group)
+{
+        BriskPendingOwner *po = g_object_get_data(G_OBJECT(group), "__pending-owner");
+
+        /* The owner lookup callback owns and frees po; here we only cancel so
+         * a closed menu does not leave a lookup running. */
+        if (po) {
+                g_cancellable_cancel(po->cancellable);
+        }
+}
+
 static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskItem *item,
                                                   GActionGroup *group)
 {
         static const struct {
                 const gchar *id;
                 const gchar *label;
-                const gchar *verb;
-        } spaced_actions[] = {
-                { "properties", N_("_Properties"), "properties" },
-                { "uninstall", N_("_Uninstall"), "uninstall" },
-                { "check-updates", N_("Check for _Updates"), "check-updates" },
-                { "change-icon", N_("Change _Icon"), "change-icon" },
+                BriskAppAction action;
+                gboolean needs_owner;
+                gboolean needs_custom_icon;
+        } app_actions[] = {
+                { "properties", N_("_Properties"), BRISK_APP_ACTION_PROPERTIES, FALSE, FALSE },
+                { "uninstall", N_("_Uninstall"), BRISK_APP_ACTION_UNINSTALL, TRUE, FALSE },
+                { "check-updates", N_("Check for _Updates"), BRISK_APP_ACTION_CHECK_UPDATES,
+                  TRUE, FALSE },
+                { "change-icon", N_("Change _Icon"), BRISK_APP_ACTION_CHANGE_ICON, FALSE, FALSE },
+                { "restore-icon", N_("Restore _Default Icon"), BRISK_APP_ACTION_RESTORE_ICON,
+                  FALSE, TRUE },
         };
         GMenu *ret = NULL;
         GDesktopAppInfo *info = NULL;
@@ -183,30 +422,56 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
         }
 
         const gchar *desktop_file = g_desktop_app_info_get_filename(info);
-        if (desktop_file && g_file_test(SPACED_APP_ACTION, G_FILE_TEST_IS_EXECUTABLE)) {
-                for (guint i = 0; i < G_N_ELEMENTS(spaced_actions); i++) {
+        if (desktop_file) {
+                gboolean has_custom_icon = brisk_app_actions_has_custom_icon(desktop_file);
+                BriskPendingOwner *po = g_new0(BriskPendingOwner, 1);
+
+                po->cancellable = g_cancellable_new();
+                /* The lookup answers asynchronously and can land after the
+                 * menu's action group is gone; hold a reference until it does
+                 * and drop it in the owner-found callback. */
+                po->group = G_ACTION_GROUP(g_object_ref(group));
+
+                for (guint i = 0; i < G_N_ELEMENTS(app_actions); i++) {
                         autofree(gchar) *action_id = NULL;
                         autofree(gchar) *menu_id = NULL;
                         autofree(GSimpleAction) *action = NULL;
 
-                        action_id = g_strdup_printf("apps.spaced-%s", spaced_actions[i].id);
+                        if (app_actions[i].needs_custom_icon && !has_custom_icon) {
+                                continue;
+                        }
+
+                        action_id = g_strdup_printf("apps.spaced-%s", app_actions[i].id);
                         menu_id = g_strdup_printf("brisk-context-items.%s", action_id);
                         action = g_simple_action_new(action_id, NULL);
                         g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(action));
-                        g_object_set_data_full(G_OBJECT(action),
-                                               "__spaced-verb",
-                                               g_strdup(spaced_actions[i].verb),
-                                               g_free);
+                        g_object_set_data(G_OBJECT(action),
+                                          "__app-action",
+                                          GINT_TO_POINTER(app_actions[i].action));
                         g_object_set_data_full(G_OBJECT(action),
                                                "__desktop-file",
                                                g_strdup(desktop_file),
                                                g_free);
                         g_signal_connect(action,
                                          "activate",
-                                         G_CALLBACK(brisk_apps_backend_launch_spaced_action),
+                                         G_CALLBACK(brisk_apps_backend_launch_app_action),
                                          backend);
-                        g_menu_append(ret, _(spaced_actions[i].label), menu_id);
+
+                        if (app_actions[i].needs_owner) {
+                                /* Disabled until the async owner lookup answers */
+                                g_simple_action_set_enabled(action, FALSE);
+                                if (g_strcmp0(app_actions[i].id, "uninstall") == 0) {
+                                        po->uninstall = action;
+                                } else if (g_strcmp0(app_actions[i].id, "check-updates") == 0) {
+                                        po->updates = action;
+                                }
+                        }
+                        g_menu_append(ret, _(app_actions[i].label), menu_id);
                 }
+
+                g_object_set_data(G_OBJECT(group), "__pending-owner", po);
+                brisk_app_actions_find_owner_async(desktop_file, po->cancellable,
+                                                  brisk_apps_backend_owner_found, po);
         }
 
         g_object_unref(info);
@@ -235,6 +500,7 @@ static void brisk_apps_backend_dispose(GObject *obj)
                 g_signal_handler_disconnect(self->monitor, self->monitor_handler_id);
         }
         g_clear_object(&self->monitor);
+        brisk_apps_backend_unwatch_app_dirs(self);
         brisk_apps_backend_reset_pending(self);
 
         G_OBJECT_CLASS(brisk_apps_backend_parent_class)->dispose(obj);
@@ -360,18 +626,31 @@ static gboolean brisk_apps_backend_reload(BriskAppsBackend *self)
                 return G_SOURCE_REMOVE;
         }
 
-        /* First things first, hide the menu to avoid reseting on a live list */
-        brisk_backend_hide_menu(BRISK_BACKEND(self));
+        /* The GAppInfoMonitor fires one spurious "changed" as its cache is
+         * first built, which schedules a reload right after the menu opens.
+         * That first reload is redundant (init_menus already built the list),
+         * so do not hide the menu for it; later, genuine changes still do. */
+        if (self->startup) {
+                self->startup = FALSE;
+        } else {
+                /* First things first, hide the menu to avoid reseting on a live list */
+                brisk_backend_hide_menu(BRISK_BACKEND(self));
+        }
 
         /* Then, reset everything we own */
         brisk_backend_reset(BRISK_BACKEND(self));
 
+        /* Refresh the app list before rebuilding, so directories that appeared
+         * while we were down are in the list we build the menu from */
+        self->monitor_source_id = 0;
+        brisk_apps_backend_reset_monitor();
+
         /* Now we can recreate the menu items */
         brisk_apps_backend_init_menus(self);
 
-        /* Reset ourselves for the next time */
-        self->monitor_source_id = 0;
-        brisk_apps_backend_reset_monitor();
+        /* Directories that appeared while we were down are now watchable directly */
+        brisk_apps_backend_unwatch_app_dirs(self);
+        brisk_apps_backend_watch_app_dirs(self);
         return G_SOURCE_REMOVE;
 }
 
@@ -392,31 +671,21 @@ static void brisk_apps_backend_launch_action(GSimpleAction *action,
 }
 
 /**
- * brisk_apps_backend_launch_spaced_action:
+ * brisk_apps_backend_launch_app_action:
  *
- * Hand a desktop file to the distribution's application-action helper.
+ * Perform one of the menu's own application actions on a desktop file.
  */
-static void brisk_apps_backend_launch_spaced_action(GSimpleAction *action,
-                                                    __brisk_unused__ GVariant *parameter,
-                                                    BriskBackend *backend)
+static void brisk_apps_backend_launch_app_action(GSimpleAction *action,
+                                                 __brisk_unused__ GVariant *parameter,
+                                                 BriskBackend *backend)
 {
-        const gchar *verb = g_object_get_data(G_OBJECT(action), "__spaced-verb");
+        BriskAppAction app_action =
+            GPOINTER_TO_INT(g_object_get_data(G_OBJECT(action), "__app-action"));
         const gchar *desktop_file = g_object_get_data(G_OBJECT(action), "__desktop-file");
-        gchar *argv[] = {
-                (gchar *)SPACED_APP_ACTION,
-                (gchar *)verb,
-                (gchar *)desktop_file,
-                NULL,
-        };
-        GError *error = NULL;
 
-        g_assert(verb != NULL);
         g_assert(desktop_file != NULL);
         brisk_backend_hide_menu(backend);
-        if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error)) {
-                g_warning("Unable to start Spaced application action: %s", error->message);
-                g_error_free(error);
-        }
+        brisk_app_actions_run(app_action, desktop_file);
 }
 
 /**
@@ -433,6 +702,7 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
 
         /* Unblock monitor */
         self->loaded = TRUE;
+        self->startup = TRUE;
 
         /* Load ourselves a bit later */
         self->idle_source_id = g_idle_add_full(G_PRIORITY_LOW,
@@ -442,6 +712,7 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
 
         /* Allow the monitor to now work */
         brisk_apps_backend_reset_monitor();
+        brisk_apps_backend_watch_app_dirs(self);
 
         return TRUE;
 }

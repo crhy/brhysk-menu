@@ -101,7 +101,9 @@ static void brisk_classic_window_update_screen_position(BriskMenuWindow *self)
 
         /* Find out where we are on screen */
         window = gtk_widget_get_window(self->relative_to);
-        gdk_window_get_origin(window, &relative_x, &relative_y);
+        if (window != NULL) {
+                gdk_window_get_origin(window, &relative_x, &relative_y);
+        }
 
         /* Find out the window size */
         gtk_window_get_size(GTK_WINDOW(self), &window_width, &window_height);
