@@ -15,6 +15,7 @@
 
 BRISK_BEGIN_PEDANTIC
 #include "../mate-applet/applet.h"
+#include "brisk-resources.h"
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 #include <stdio.h>
@@ -97,6 +98,9 @@ int main(int argc, char **argv)
         autofree(GDBusConnection) *connection = NULL;
 
         gtk_init(&argc, &argv);
+        /* The applet's classic window loads its CSS from the menu's
+         * GResource; register it or the import fails. */
+        brisk_resources_register_resource();
         stage_schema();
 
         /* The applet embeds itself on the session bus when constructed, so it
