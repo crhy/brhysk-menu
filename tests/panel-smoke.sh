@@ -41,6 +41,7 @@ log "applet binary: $APPLET_BIN"
 
 HOME=$STAGE/home
 mkdir -p "$HOME/.local/share/applications" "$HOME/.config/dconf" "$PREFIX/share/applications" "$STAGE/run"
+chmod 700 "$STAGE/run"
 export HOME XDG_CONFIG_HOME=$HOME/.config XDG_CACHE_HOME=$HOME/.cache XDG_DATA_HOME=$HOME/.local/share
 export XDG_RUNTIME_DIR=$STAGE/run
 export XDG_DATA_DIRS=/usr/local/share:/usr/share
@@ -103,6 +104,16 @@ log "applet binary confirmed via /proc/$APPLET_PID/exe"
 mate-panel >"$STAGE/mp.log" 2>&1 & PANEL_PID=$!
 python3 "$REPO/tests/panel-host.py" >"$STAGE/host.log" 2>&1 & HOST_PID=$!
 wait_for 10 sh -c 'xdotool search --name BriskPanel0 >/dev/null && xdotool search --name BriskPanel1 >/dev/null'
+
+# mate-panel cannot load the BriskMenu applets (panel-host.py embeds them in
+# its own sockets) and pops a modal error dialog over the menus; close it so
+# the menu popups draw and can be read.
+for _ in 1 2 3 4 5 6 7 8; do
+    err=$(xdotool search --name "Error" 2>/dev/null | head -1)
+    [ -z "$err" ] && break
+    xdotool windowclose "$err" 2>/dev/null
+    sleep 0.3
+done
 
 W0=$(xdotool search --name "BriskPanel0" | head -1)
 W1=$(xdotool search --name "BriskPanel1" | head -1)
