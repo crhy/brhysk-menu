@@ -48,21 +48,22 @@ gboolean brisk_menu_dark_theme_is_dark(GSettings *settings)
         return g_str_equal(mode, "true");
 }
 
-static void brisk_menu_window_apply_dark_theme(__brisk_unused__ GSettings *settings,
-                                              __brisk_unused__ const gchar *key,
-                                              __brisk_unused__ gpointer v)
+static void brisk_menu_window_apply_dark_theme(GSettings *settings,
+                                               __brisk_unused__ const gchar *key,
+                                               __brisk_unused__ gpointer v)
 {
-        BriskMenuWindow *self = BriskMenuWindowInstance;
         GtkSettings *gtk_settings = NULL;
         gboolean prefer_dark = FALSE;
+        gboolean is_dark = FALSE;
 
         gtk_settings = gtk_settings_get_default();
         g_object_get(gtk_settings, "gtk-application-prefer-dark-theme", &prefer_dark, NULL);
 
-        if (brisk_menu_dark_theme_is_dark(self->settings) != prefer_dark) {
+        is_dark = brisk_menu_dark_theme_is_dark(settings);
+        if (is_dark != prefer_dark) {
                 g_object_set(gtk_settings,
                              "gtk-application-prefer-dark-theme",
-                             brisk_menu_dark_theme_is_dark(self->settings),
+                             is_dark,
                              NULL);
         }
 }
