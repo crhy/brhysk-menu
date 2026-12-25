@@ -42,7 +42,7 @@ static void brisk_migrate_dark_theme(void)
         gchar *argv[] = { "dconf", "read", "/com/solus-project/brisk-menu/dark-theme", NULL };
 
         if (!g_spawn_sync(NULL, argv, NULL,
-                          (GSpawnFlags)(G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL), NULL,
+                          (GSpawnFlags)G_SPAWN_SEARCH_PATH, NULL,
                           NULL, &out, &err, &status, NULL)) {
                 return;
         }
