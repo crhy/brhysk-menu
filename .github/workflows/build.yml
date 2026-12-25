@@ -18,6 +18,7 @@ jobs:
     env:
       # No accessibility bus in a container.
       NO_AT_BRIDGE: 1
+      LANG: en_US.UTF-8
     steps:
       # Packages first: checkout needs git inside the container.
       - name: Install dependencies
@@ -29,14 +30,14 @@ jobs:
               apt-get install -y --no-install-recommends \
                 build-essential ca-certificates pkg-config meson ninja-build git gettext desktop-file-utils \
                 libgtk-3-dev libmate-menu-dev libmate-panel-applet-dev libnotify-dev libx11-dev \
-                xvfb xauth mate-panel marco dbus dbus-x11 xdotool x11-utils imagemagick tesseract-ocr \
-                adwaita-icon-theme fonts-dejavu-core libglib2.0-bin python3-gi gir1.2-gtk-3.0 procps
+                xvfb xauth mate-panel mate-menus marco dbus dbus-x11 xdotool x11-utils imagemagick tesseract-ocr \
+                adwaita-icon-theme fonts-dejavu-core libglib2.0-bin python3-gi python3-dbus gir1.2-gtk-3.0 procps locales
               ;;
             fedora)
               dnf -y install \
                 gcc meson ninja-build git gettext desktop-file-utils pkgconf-pkg-config gtk3-devel \
                 mate-panel-devel mate-menus-devel libnotify-devel libX11-devel \
-                libasan libubsan xorg-x11-server-Xvfb dbus-daemon dbus-x11 procps-ng
+                libasan libubsan xorg-x11-server-Xvfb glibc-langpack-en dbus-daemon dbus-x11 procps-ng
               ;;
             arch)
               pacman -Syu --noconfirm --needed \
@@ -44,6 +45,13 @@ jobs:
                 desktop-file-utils xorg-server-xvfb dbus
               ;;
           esac
+
+      # gettext translates nothing in the C locale, and containers have no other.
+      - name: Create a locale
+        run: |
+          if ! locale -a | grep -qi '^en_US.utf-\?8$'; then
+            localedef -i en_US -f UTF-8 en_US.UTF-8
+          fi
 
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
