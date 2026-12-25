@@ -28,6 +28,16 @@ dark_theme_test = executable(
     ],
 )
 
+apps_dir_test = executable(
+    'apps-dir-test',
+    sources: [
+        'apps-dir-test.c',
+    ],
+    dependencies: [
+        link_libbackend,
+    ],
+)
+
 # GTK initialises fontconfig, which leaks its cache on shutdown under a
 # headless X server; that third-party noise is not brhysk-menu's. Leak
 # detection is verified separately against the backend code.
@@ -86,3 +96,10 @@ else
         env: dark_theme_env,
     )
 endif
+
+# The backend watches directories through inotify alone, so no display is needed.
+test(
+    'apps-dir',
+    apps_dir_test,
+    env: test_env,
+)

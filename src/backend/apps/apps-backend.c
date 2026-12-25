@@ -56,6 +56,7 @@ struct _BriskAppsBackend {
         guint idle_source_id;
         gboolean loaded;
         GSList *pending_sections;
+        GSList *dir_monitors;
 };
 
 G_DEFINE_TYPE(BriskAppsBackend, brisk_apps_backend, BRISK_TYPE_BACKEND)
@@ -71,6 +72,10 @@ static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
                                             MateMenuTreeDirectory *root);
 static void brisk_apps_backend_changed(BriskAppsBackend *backend, gpointer v);
 static gboolean brisk_apps_backend_reload(BriskAppsBackend *backend);
+static void brisk_apps_backend_dir_changed(GFileMonitor *fm, GFile *file, GFile *other,
+                                           GFileMonitorEvent event, BriskAppsBackend *self);
+static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self);
+static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self);
 static void brisk_apps_backend_launch_action(GSimpleAction *action, GVariant *parameter,
                                              BriskBackend *backend);
 static void brisk_apps_backend_launch_app_action(GSimpleAction *action, GVariant *parameter,
@@ -78,6 +83,8 @@ static void brisk_apps_backend_launch_app_action(GSimpleAction *action, GVariant
 
 DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GSList, g_slist_free)
+DEF_AUTOFREE(GFile, g_object_unref)
+DEF_AUTOFREE(GFileMonitor, g_object_unref)
 DEF_AUTOFREE(BriskAppOwner, brisk_app_owner_free)
 DEF_AUTOFREE(MateMenuTreeDirectory, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeEntry, matemenu_tree_item_unref)
@@ -93,6 +100,91 @@ DEF_AUTOFREE(GError, g_error_free)
 static inline void brisk_apps_backend_reset_monitor(void)
 {
         g_list_free_full(g_app_info_get_all(), g_object_unref);
+}
+
+/**
+ * GAppInfoMonitor only watches the application directories that exist when it
+ * starts. A directory that appears later - a Flatpak export directory created
+ * on first install, for instance - would never notify us. Watch the deepest
+ * existing ancestor of every candidate directory instead, so its creation is
+ * an event too.
+ */
+static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self)
+{
+        g_slist_free_full(self->dir_monitors, g_object_unref);
+        self->dir_monitors = NULL;
+}
+
+static void brisk_apps_backend_watch_one_dir(BriskAppsBackend *self, const gchar *path)
+{
+        autofree(GFile) *file = NULL;
+        autofree(GFileMonitor) *fm = NULL;
+
+        file = g_file_new_for_path(path);
+
+        while (!g_file_query_exists(file, NULL)) {
+                autofree(GFile) *parent = NULL;
+
+                parent = g_file_get_parent(file);
+                if (parent == NULL) {
+                        return;
+                }
+
+                g_object_unref(file);
+                file = g_steal_pointer(&parent);
+        }
+
+        autofree(GError) *error = NULL;
+
+        fm = g_file_monitor_directory(file, G_FILE_MONITOR_NONE, NULL, &error);
+        if (fm == NULL) {
+                return;
+        }
+
+        g_signal_connect(fm, "changed", G_CALLBACK(brisk_apps_backend_dir_changed), self);
+        self->dir_monitors = g_slist_prepend(self->dir_monitors, g_steal_pointer(&fm));
+}
+
+static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self)
+{
+        autofree(gchar) *user_data = NULL;
+        autofree(gchar) *xdg_dirs = NULL;
+        autofree(gstrv) *xdg_parts = NULL;
+        GSList *candidates = NULL;
+        guint i = 0;
+
+        user_data = g_strdup(g_get_user_data_dir());
+        xdg_dirs = g_strdup(g_getenv("XDG_DATA_DIRS") ? g_getenv("XDG_DATA_DIRS")
+                                                    : "/usr/local/share:/usr/share");
+        xdg_parts = g_strsplit(xdg_dirs, ":", -1);
+
+        for (i = 0; xdg_parts[i] != NULL; i++) {
+                candidates = g_slist_append(candidates,
+                                           g_build_filename(xdg_parts[i], "applications", NULL));
+        }
+
+        /* Flatpak exports its desktop files outside the regular data dirs */
+        candidates = g_slist_append(candidates,
+                                   g_build_filename(user_data, "flatpak/exports/share/applications",
+                                                   NULL));
+        candidates = g_slist_append(candidates, g_strdup("/var/lib/flatpak/exports/share/applications"));
+        candidates = g_slist_append(candidates, g_build_filename(user_data, "applications", NULL));
+
+        for (GSList *elem = candidates; elem; elem = elem->next) {
+                brisk_apps_backend_watch_one_dir(self, elem->data);
+                g_free(elem->data);
+        }
+        g_slist_free(candidates);
+}
+
+static void brisk_apps_backend_dir_changed(__brisk_unused__ GFileMonitor *fm,
+                                           __brisk_unused__ GFile *file,
+                                           __brisk_unused__ GFile *other,
+                                           __brisk_unused__ GFileMonitorEvent event,
+                                           BriskAppsBackend *self)
+{
+        /* Same path as the app info monitor: debounce, then rebuild */
+        brisk_apps_backend_changed(self, NULL);
 }
 
 /**
@@ -302,6 +394,7 @@ static void brisk_apps_backend_dispose(GObject *obj)
                 g_signal_handler_disconnect(self->monitor, self->monitor_handler_id);
         }
         g_clear_object(&self->monitor);
+        brisk_apps_backend_unwatch_app_dirs(self);
         brisk_apps_backend_reset_pending(self);
 
         G_OBJECT_CLASS(brisk_apps_backend_parent_class)->dispose(obj);
@@ -433,12 +526,17 @@ static gboolean brisk_apps_backend_reload(BriskAppsBackend *self)
         /* Then, reset everything we own */
         brisk_backend_reset(BRISK_BACKEND(self));
 
+        /* Refresh the app list before rebuilding, so directories that appeared
+         * while we were down are in the list we build the menu from */
+        self->monitor_source_id = 0;
+        brisk_apps_backend_reset_monitor();
+
         /* Now we can recreate the menu items */
         brisk_apps_backend_init_menus(self);
 
-        /* Reset ourselves for the next time */
-        self->monitor_source_id = 0;
-        brisk_apps_backend_reset_monitor();
+        /* Directories that appeared while we were down are now watchable directly */
+        brisk_apps_backend_unwatch_app_dirs(self);
+        brisk_apps_backend_watch_app_dirs(self);
         return G_SOURCE_REMOVE;
 }
 
@@ -499,6 +597,7 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
 
         /* Allow the monitor to now work */
         brisk_apps_backend_reset_monitor();
+        brisk_apps_backend_watch_app_dirs(self);
 
         return TRUE;
 }
