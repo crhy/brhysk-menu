@@ -41,6 +41,12 @@ BRISK_END_PEDANTIC
  */
 #define BRISK_RELOAD_TIME 2000
 
+/**
+ * When no file monitor is available for a directory we rescan it this often
+ * instead, so a directory or desktop file appearing later is still noticed
+ */
+#define BRISK_POLL_TIME 500
+
 struct _BriskAppsBackendClass {
         BriskBackendClass parent_class;
 };
@@ -57,9 +63,28 @@ struct _BriskAppsBackend {
         gboolean loaded;
         GSList *pending_sections;
         GSList *dir_monitors;
+        GSList *poll_dirs;
+        guint poll_source_id;
 };
 
 G_DEFINE_TYPE(BriskAppsBackend, brisk_apps_backend, BRISK_TYPE_BACKEND)
+
+/**
+ * A directory we could not put a file monitor on; we watch its entry count and
+ * treat a change as a reload trigger
+ */
+typedef struct {
+        gchar *path;
+        gint last_count;
+} BriskPollDir;
+
+static void brisk_poll_dir_free(gpointer data)
+{
+        BriskPollDir *dir = data;
+
+        g_free(dir->path);
+        g_free(dir);
+}
 
 typedef gchar *gstrv;
 DEF_AUTOFREE(gstrv, g_strfreev)
@@ -74,6 +99,8 @@ static void brisk_apps_backend_changed(BriskAppsBackend *backend, gpointer v);
 static gboolean brisk_apps_backend_reload(BriskAppsBackend *backend);
 static void brisk_apps_backend_dir_changed(GFileMonitor *fm, GFile *file, GFile *other,
                                            GFileMonitorEvent event, BriskAppsBackend *self);
+static gint brisk_apps_backend_count_dir(BriskPollDir *dir);
+static gboolean brisk_apps_backend_poll(BriskAppsBackend *self);
 static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self);
 static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self);
 static void brisk_apps_backend_launch_action(GSimpleAction *action, GVariant *parameter,
@@ -85,6 +112,7 @@ DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GSList, g_slist_free)
 DEF_AUTOFREE(GFile, g_object_unref)
 DEF_AUTOFREE(GFileMonitor, g_object_unref)
+DEF_AUTOFREE(GFileEnumerator, g_object_unref)
 DEF_AUTOFREE(BriskAppOwner, brisk_app_owner_free)
 DEF_AUTOFREE(MateMenuTreeDirectory, matemenu_tree_item_unref)
 DEF_AUTOFREE(MateMenuTreeEntry, matemenu_tree_item_unref)
@@ -113,6 +141,13 @@ static void brisk_apps_backend_unwatch_app_dirs(BriskAppsBackend *self)
 {
         g_slist_free_full(self->dir_monitors, g_object_unref);
         self->dir_monitors = NULL;
+
+        if (self->poll_source_id > 0) {
+                g_source_remove(self->poll_source_id);
+                self->poll_source_id = 0;
+        }
+        g_slist_free_full(self->poll_dirs, brisk_poll_dir_free);
+        self->poll_dirs = NULL;
 }
 
 static void brisk_apps_backend_watch_one_dir(BriskAppsBackend *self, const gchar *path)
@@ -138,11 +173,74 @@ static void brisk_apps_backend_watch_one_dir(BriskAppsBackend *self, const gchar
 
         fm = g_file_monitor_directory(file, G_FILE_MONITOR_NONE, NULL, &error);
         if (fm == NULL) {
+                /* No file monitor is available for this directory (for instance the
+                 * machine has no inotify instances left). Poll it instead so a
+                 * directory or desktop file that appears later is still noticed. */
+                BriskPollDir *dir = g_new0(BriskPollDir, 1);
+
+                dir->path = g_strdup(path);
+                dir->last_count = -1;
+                self->poll_dirs = g_slist_append(self->poll_dirs, dir);
+
+                if (self->poll_source_id == 0) {
+                        self->poll_source_id = g_timeout_add_full(G_PRIORITY_LOW,
+                                                                 BRISK_POLL_TIME,
+                                                                 (GSourceFunc)brisk_apps_backend_poll,
+                                                                 self,
+                                                                 NULL);
+                }
                 return;
         }
 
         g_signal_connect(fm, "changed", G_CALLBACK(brisk_apps_backend_dir_changed), self);
         self->dir_monitors = g_slist_prepend(self->dir_monitors, g_steal_pointer(&fm));
+}
+
+static gint brisk_apps_backend_count_dir(BriskPollDir *dir)
+{
+        autofree(GFile) *file = NULL;
+        gint count = 0;
+
+        file = g_file_new_for_path(dir->path);
+        if (g_file_query_exists(file, NULL)) {
+                autofree(GFileEnumerator) *enumerator = NULL;
+
+                enumerator = g_file_enumerate_children(file, "standard::name",
+                                                       G_FILE_QUERY_INFO_NONE, NULL, NULL);
+                if (enumerator != NULL) {
+                        GFileInfo *info = NULL;
+
+                        while ((info = g_file_enumerator_next_file(enumerator, NULL, NULL)) != NULL) {
+                                count++;
+                                g_object_unref(info);
+                        }
+                }
+        }
+
+        return count;
+}
+
+static gboolean brisk_apps_backend_poll(BriskAppsBackend *self)
+{
+        gboolean changed = FALSE;
+
+        for (GSList *elem = self->poll_dirs; elem; elem = elem->next) {
+                BriskPollDir *dir = elem->data;
+                gint count = brisk_apps_backend_count_dir(dir);
+
+                if (dir->last_count < 0) {
+                        dir->last_count = count;
+                } else if (dir->last_count != count) {
+                        dir->last_count = count;
+                        changed = TRUE;
+                }
+        }
+
+        if (changed) {
+                brisk_apps_backend_changed(self, NULL);
+        }
+
+        return G_SOURCE_CONTINUE;
 }
 
 static void brisk_apps_backend_watch_app_dirs(BriskAppsBackend *self)
@@ -244,6 +342,7 @@ static void brisk_apps_backend_owner_found(BriskAppOwner *owner, gpointer user_d
         }
         g_object_set_data(G_OBJECT(po->group), "__pending-owner", NULL);
         g_object_unref(po->cancellable);
+        g_object_unref(po->group);
         g_free(po->owner.id);
         g_free(po->owner.scope);
         brisk_app_owner_free(owner);
@@ -327,7 +426,10 @@ static GMenu *brisk_apps_backend_get_item_actions(BriskBackend *backend, BriskIt
                 BriskPendingOwner *po = g_new0(BriskPendingOwner, 1);
 
                 po->cancellable = g_cancellable_new();
-                po->group = group;
+                /* The lookup answers asynchronously and can land after the
+                 * menu's action group is gone; hold a reference until it does
+                 * and drop it in the owner-found callback. */
+                po->group = G_ACTION_GROUP(g_object_ref(group));
 
                 for (guint i = 0; i < G_N_ELEMENTS(app_actions); i++) {
                         autofree(gchar) *action_id = NULL;
