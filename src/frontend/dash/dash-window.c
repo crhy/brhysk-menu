@@ -133,7 +133,11 @@ static void brisk_dash_window_update_screen_position(BriskMenuWindow *self)
                 break;
         }
 
-        gtk_window_set_default_size(GTK_WINDOW(self), window_width, window_height);
+        if (gtk_widget_get_visible(GTK_WIDGET(self))) {
+                gtk_window_resize(GTK_WINDOW(self), window_width, window_height);
+        } else {
+                gtk_window_set_default_size(GTK_WINDOW(self), window_width, window_height);
+        }
         gtk_window_move(GTK_WINDOW(self), window_x, window_y);
 }
 

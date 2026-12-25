@@ -39,6 +39,7 @@ static gboolean button_press_cb(BriskMenuApplet *self, GdkEvent *event, gpointer
 static void brisk_menu_applet_change_orient(MatePanelApplet *applet, MatePanelAppletOrient orient);
 static void brisk_menu_applet_change_size(MatePanelApplet *applet, guint size);
 static void brisk_menu_applet_change_menu_orient(BriskMenuApplet *self);
+static void brisk_menu_applet_monitors_changed(GdkScreen *screen, BriskMenuApplet *self);
 
 static gboolean brisk_menu_applet_startup(BriskMenuApplet *self);
 static void brisk_menu_applet_create_window(BriskMenuApplet *self);
@@ -189,6 +190,15 @@ static void brisk_menu_applet_init(BriskMenuApplet *self)
         mate_panel_applet_set_flags(MATE_PANEL_APPLET(self), MATE_PANEL_APPLET_EXPAND_MINOR);
         mate_panel_applet_set_background_widget(MATE_PANEL_APPLET(self), GTK_WIDGET(self));
 
+        /* Re-place the menu when the screen geometry changes under it */
+        {
+                GdkScreen *screen = gtk_widget_get_screen(GTK_WIDGET(self));
+                if (screen != NULL) {
+                        g_signal_connect(screen, "monitors-changed",
+                                         G_CALLBACK(brisk_menu_applet_monitors_changed), self);
+                }
+        }
+
         /* Wait for mate-panel to do its thing and tell us the orientation */
         g_idle_add((GSourceFunc)brisk_menu_applet_startup, self);
 }
@@ -238,6 +248,18 @@ static void brisk_menu_applet_create_window(BriskMenuApplet *self)
         /* Now that the menu is initialised, we can tell it to update to our current
          * orientation, so that automatic position is correct on first start */
         brisk_menu_applet_change_menu_orient(self);
+}
+
+/**
+ * Re-position and resize an open menu when the screen geometry changes
+ * (resolution or scale change), so it does not keep stale geometry.
+ */
+static void brisk_menu_applet_monitors_changed(__brisk_unused__ GdkScreen *screen,
+                                               BriskMenuApplet *self)
+{
+        if (self->menu != NULL && gtk_widget_get_visible(self->menu)) {
+                brisk_menu_window_update_screen_position(BRISK_MENU_WINDOW(self->menu));
+        }
 }
 
 /**

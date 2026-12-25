@@ -38,6 +38,16 @@ apps_dir_test = executable(
     ],
 )
 
+monitor_test = executable(
+    'monitor-test',
+    sources: [
+        'monitor-test.c',
+    ],
+    dependencies: [
+        link_libfrontend,
+    ],
+)
+
 # GTK initialises fontconfig, which leaks its cache on shutdown under a
 # headless X server; that third-party noise is not brhysk-menu's. Leak
 # detection is verified separately against the backend code.
@@ -103,3 +113,20 @@ test(
     apps_dir_test,
     env: test_env,
 )
+
+# The menu re-places itself on a resolution change, which needs a display and
+# xrandr to actually change the screen size.
+if xvfb_run.found()
+    test(
+        'monitor',
+        xvfb_run,
+        args: ['-a', monitor_test],
+        env: dark_theme_env,
+    )
+else
+    test(
+        'monitor',
+        monitor_test,
+        env: dark_theme_env,
+    )
+endif
