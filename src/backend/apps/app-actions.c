@@ -931,6 +931,7 @@ static void brisk_removal_wait_done(GObject *obj, GAsyncResult *res, gpointer us
         }
 
 done:
+        g_object_unref(sub);
         brisk_action_context_free(ctx);
 }
 

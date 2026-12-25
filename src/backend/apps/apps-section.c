@@ -75,8 +75,8 @@ static void brisk_apps_section_update_directory(BriskAppsSection *self,
         g_clear_object(&self->icon);
         g_clear_pointer(&self->id, g_free);
         g_clear_pointer(&self->name, g_free);
-        const gchar *icon = NULL;
         const gchar *path = NULL;
+        gchar *icon = NULL;
         autofree(GKeyFile) *key_file = NULL;
 
         if (!directory) {
@@ -109,6 +109,7 @@ static void brisk_apps_section_update_directory(BriskAppsSection *self,
         } else {
                 self->icon = g_themed_icon_new_with_default_fallbacks(icon);
         }
+        g_free(icon);
 }
 
 static void brisk_apps_section_set_property(GObject *object, guint id, const GValue *value,
