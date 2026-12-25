@@ -55,7 +55,7 @@ Building
 You need GTK 3.18 or newer, MATE 1.22 or newer (with the panel applet, menu and notify development files), `meson` and `ninja`.
 
 ```bash
-git clone --recurse-submodules https://github.com/crhy/brhysk-menu
+git clone https://github.com/crhy/brhysk-menu
 cd brhysk-menu
 meson setup build --buildtype plain --prefix=/usr
 ninja -C build
