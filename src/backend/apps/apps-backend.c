@@ -61,6 +61,7 @@ struct _BriskAppsBackend {
         guint monitor_source_id;
         guint idle_source_id;
         gboolean loaded;
+        gboolean startup;
         GSList *pending_sections;
         GSList *dir_monitors;
         GSList *poll_dirs;
@@ -625,8 +626,16 @@ static gboolean brisk_apps_backend_reload(BriskAppsBackend *self)
                 return G_SOURCE_REMOVE;
         }
 
-        /* First things first, hide the menu to avoid reseting on a live list */
-        brisk_backend_hide_menu(BRISK_BACKEND(self));
+        /* The GAppInfoMonitor fires one spurious "changed" as its cache is
+         * first built, which schedules a reload right after the menu opens.
+         * That first reload is redundant (init_menus already built the list),
+         * so do not hide the menu for it; later, genuine changes still do. */
+        if (self->startup) {
+                self->startup = FALSE;
+        } else {
+                /* First things first, hide the menu to avoid reseting on a live list */
+                brisk_backend_hide_menu(BRISK_BACKEND(self));
+        }
 
         /* Then, reset everything we own */
         brisk_backend_reset(BRISK_BACKEND(self));
@@ -693,6 +702,7 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
 
         /* Unblock monitor */
         self->loaded = TRUE;
+        self->startup = TRUE;
 
         /* Load ourselves a bit later */
         self->idle_source_id = g_idle_add_full(G_PRIORITY_LOW,
