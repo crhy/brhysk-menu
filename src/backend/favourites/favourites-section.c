@@ -145,7 +145,7 @@ static const gchar *brisk_favourites_section_get_id(__brisk_unused__ BriskSectio
 
 static const gchar *brisk_favourites_section_get_name(__brisk_unused__ BriskSection *section)
 {
-        return _("Favourites");
+        return _("Favorites");
 }
 
 static const GIcon *brisk_favourites_section_get_icon(BriskSection *section)

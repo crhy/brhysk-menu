@@ -37,15 +37,15 @@ msgstr "Aplikacje"
 
 #: src/backend/favourites/favourites-backend.c:56
 #: src/backend/favourites/favourites-section.c:148
-msgid "Favourites"
+msgid "Favorites"
 msgstr "Ulubione"
 
 #: src/backend/favourites/favourites-backend.c:74
-msgid "Unpin from favourites menu"
+msgid "Unpin from favorites menu"
 msgstr "Odepnij z ulubionych"
 
 #: src/backend/favourites/favourites-backend.c:78
-msgid "Pin to favourites menu"
+msgid "Pin to favorites menu"
 msgstr "Przypnij do ulubionych"
 
 #: src/backend/favourites/favourites-desktop.c:222

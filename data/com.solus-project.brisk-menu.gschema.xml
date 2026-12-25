@@ -18,8 +18,8 @@
     </key>
     <key type="as" name="favourites">
       <default>['']</default>
-      <summary>Favourites</summary>
-      <description>Favourite items</description>
+      <summary>Favorites</summary>
+      <description>Favorite items</description>
     </key>
     <key type="s" name="dark-theme">
       <choices>
