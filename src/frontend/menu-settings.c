@@ -29,7 +29,9 @@ extern BriskMenuWindow * BriskMenuWindowInstance;
  * brisk_menu_dark_theme_is_dark:
  *
  * The dark variant to use for the menu. "auto" follows the dark setting of
- * the GTK theme; "true" and "false" force the variant.
+ * the GTK theme; "true" and "false" force the variant. Handles the upgrade
+ * from the old boolean schema: GSettings coerces a stored boolean to the
+ * string "true" or "false" that the new schema expects.
  */
 gboolean brisk_menu_dark_theme_is_dark(GSettings *settings)
 {

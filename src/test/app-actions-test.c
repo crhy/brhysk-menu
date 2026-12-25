@@ -598,8 +598,6 @@ static void test_menu_owner_leak(void)
         g_object_unref(info);
 
         /* Clean up */
-        g_unlink(desktop);
-        g_unlink(g_build_filename(app_dir, "leak-test.desktop", NULL));
         {
                 autofree(gchar) *cmd = g_strdup_printf("rm -rf '%s'", home);
                 (void)system(cmd);

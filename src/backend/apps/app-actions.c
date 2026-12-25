@@ -1571,8 +1571,7 @@ static void brisk_updates_owner_done(BriskAppOwner *owner, gpointer user_data)
         if (!upd_argv) {
                 autofree(gchar) *text =
                     g_strdup_printf(_("Updates could not be checked. The package name is not "
-                                     "usable."),
-                                    ask->name);
+                                     "usable."));
                 brisk_error_dialog(_("Application action"), text);
                 brisk_action_context_free(ctx);
                 brisk_app_owner_free(owner);

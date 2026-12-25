@@ -74,7 +74,8 @@ restart_test = executable(
 # third-party libraries (fontconfig, pango, GTK), never our functions.
 leak_supp = meson.current_source_dir() / 'leak.supp'
 test_env = {
-    'ASAN_OPTIONS': 'detect_leaks=1:suppressions=' + leak_supp,
+    'ASAN_OPTIONS': 'detect_leaks=1',
+    'LSAN_OPTIONS': 'suppressions=' + leak_supp,
     'G_SLICE': 'always-malloc',
     'G_DEBUG': 'gc-friendly',
 }
@@ -113,27 +114,29 @@ else
     )
 endif
 
-# The theme setting is read through GtkSettings, which needs a display, and
-# the menu schema is staged from the source file so the test never touches
-# the user's dconf.
+# The theme setting is read through GtkSettings, which needs a display and a
+# dbus session (for dconf write in the upgrade test). The menu schema is
+# staged from the source file so the test never touches the user's dconf.
 dark_theme_env = {
-    'ASAN_OPTIONS': 'detect_leaks=1:suppressions=' + leak_supp,
+    'ASAN_OPTIONS': 'detect_leaks=1',
+    'LSAN_OPTIONS': 'suppressions=' + leak_supp,
     'G_SLICE': 'always-malloc',
     'G_DEBUG': 'gc-friendly',
     'BRISK_SCHEMA': join_paths(meson.source_root(), 'data',
                                'com.solus-project.brisk-menu.gschema.xml'),
 }
-if xvfb_run.found()
+if xvfb_run.found() and dbus_run_session.found()
     test(
         'dark-theme',
-        xvfb_run,
-        args: ['-a', dark_theme_test],
+        dbus_run_session,
+        args: ['--', xvfb_run, '-a', dark_theme_test],
         env: dark_theme_env,
     )
 else
     test(
         'dark-theme',
-        dark_theme_test,
+        xvfb_run,
+        args: ['-a', dark_theme_test],
         env: dark_theme_env,
     )
 endif
