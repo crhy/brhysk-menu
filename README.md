@@ -9,8 +9,6 @@ Brhysk Menu is a fork of [Brisk Menu](https://github.com/getsolus/brisk-menu) by
 
 ![The menu](.github/main.png)
 
-(The screenshots are from the original Brisk Menu.)
-
 What's new since Brisk Menu 0.6.2
 ---------------------------------
 
