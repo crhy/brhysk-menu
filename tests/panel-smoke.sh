@@ -11,6 +11,14 @@ BUILD_DIR=${BUILD_DIR:-$REPO/build-gate}
 log() { echo "[smoke] $*"; }
 fail() { echo "[smoke] FAIL: $*" >&2; exit 1; }
 
+# Check required programs first; name every missing one.
+missing=""
+for prog in ninja glib-compile-schemas dbus-daemon Xvfb mate-panel \
+            xdotool xwininfo import tesseract python3; do
+    command -v "$prog" >/dev/null 2>&1 || missing="$missing $prog"
+done
+[ -z "$missing" ] || fail "missing programs:$missing"
+
 wait_for() { # wait_for <secs> <cmd...>
     local t=$1; shift
     local i=0

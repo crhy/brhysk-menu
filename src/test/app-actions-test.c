@@ -14,7 +14,10 @@
 #include "util.h"
 
 BRISK_BEGIN_PEDANTIC
+#include "backend.h"
 #include "apps/app-actions.h"
+#include "apps/apps-backend.h"
+#include "apps/apps-item.h"
 #include <gio/gio.h>
 #include <gtk/gtk.h>
 #include <glib/gi18n.h>
@@ -538,6 +541,71 @@ static void test_removal_e2e(void)
                         "#!/bin/sh\n/bin/touch \"$MARKER\"\necho 'E: Unmountable' 1>&2\nexit 1\n");
 }
 
+static void drain_main_loop(guint rounds)
+{
+        for (guint i = 0; i < rounds; i++) {
+                while (g_main_context_pending(NULL)) {
+                        g_main_context_iteration(NULL, FALSE);
+                }
+                g_usleep(5000);
+        }
+}
+
+static void test_menu_owner_leak(void)
+{
+        autofree(gchar) *home = NULL;
+        autofree(gchar) *app_dir = NULL;
+        autofree(gchar) *desktop = NULL;
+        GDesktopAppInfo *info = NULL;
+        BriskAppsBackend *backend = NULL;
+
+        home = g_strdup_printf("/tmp/brisk-owner-leak-%d", (int)getpid());
+        app_dir = g_build_filename(home, ".local", "share", "applications", NULL);
+        g_mkdir_with_parents(app_dir, 0755);
+
+        desktop = g_build_filename(app_dir, "leak-test.desktop", NULL);
+        write_file(desktop,
+                   "[Desktop Entry]\n"
+                   "Type=Application\n"
+                   "Name=Leak Test\n"
+                   "Exec=/bin/true\n");
+
+        g_setenv("HOME", home, TRUE);
+        g_setenv("XDG_DATA_HOME", g_build_filename(home, ".local", "share", NULL), TRUE);
+
+        info = g_desktop_app_info_new_from_filename(desktop);
+        g_assert_nonnull(info);
+
+        backend = g_object_new(BRISK_TYPE_APPS_BACKEND, NULL);
+
+        for (int i = 0; i < 50; i++) {
+                BriskItem *item = brisk_apps_item_new(info, NULL);
+                GSimpleActionGroup *group = g_simple_action_group_new();
+                GMenu *menu = brisk_backend_get_item_actions(BRISK_BACKEND(backend),
+                                                             item, G_ACTION_GROUP(group));
+
+                if (i % 2 == 0) {
+                        brisk_apps_backend_cancel_pending_owner(G_ACTION_GROUP(group));
+                }
+                drain_main_loop(10);
+
+                g_object_unref(menu);
+                g_object_unref(group);
+                g_object_unref(item);
+        }
+
+        g_object_unref(backend);
+        g_object_unref(info);
+
+        /* Clean up */
+        g_unlink(desktop);
+        g_unlink(g_build_filename(app_dir, "leak-test.desktop", NULL));
+        {
+                autofree(gchar) *cmd = g_strdup_printf("rm -rf '%s'", home);
+                (void)system(cmd);
+        }
+}
+
 int main(int argc, char **argv)
 {
         g_test_init(&argc, &argv, NULL);
@@ -555,6 +623,7 @@ int main(int argc, char **argv)
         g_test_add_func("/app-actions/custom-icon-detection", test_custom_icon_detection);
         g_test_add_func("/app-actions/owner-lookup-stubs", test_owner_lookup_stubs);
         g_test_add_func("/app-actions/removal-e2e", test_removal_e2e);
+        g_test_add_func("/app-actions/menu-owner-leak", test_menu_owner_leak);
 
         return g_test_run();
 }

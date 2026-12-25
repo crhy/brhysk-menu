@@ -104,6 +104,19 @@ int main(int argc, char **argv)
         dark = brisk_menu_dark_theme_is_dark(settings);
         fail_if(!dark, "true must stay dark on a light GTK theme");
 
+        /* Upgrade from the old boolean schema: an old dconf value true must
+         * stay dark, false must stay light. GSettings coerces the stored
+         * boolean to the string the new schema expects. */
+        g_settings_set_boolean(settings, "dark-theme", TRUE);
+        g_object_set(gtk_settings, "gtk-application-prefer-dark-theme", FALSE, NULL);
+        dark = brisk_menu_dark_theme_is_dark(settings);
+        fail_if(!dark, "old boolean true must stay dark");
+
+        g_settings_set_boolean(settings, "dark-theme", FALSE);
+        g_object_set(gtk_settings, "gtk-application-prefer-dark-theme", TRUE, NULL);
+        dark = brisk_menu_dark_theme_is_dark(settings);
+        fail_if(dark, "old boolean false must stay light");
+
         g_object_unref(settings);
         return 0;
 }

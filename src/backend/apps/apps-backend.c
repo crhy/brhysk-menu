@@ -244,6 +244,9 @@ static void brisk_apps_backend_owner_found(BriskAppOwner *owner, gpointer user_d
         }
         g_object_set_data(G_OBJECT(po->group), "__pending-owner", NULL);
         g_object_unref(po->cancellable);
+        g_free(po->owner.id);
+        g_free(po->owner.scope);
+        brisk_app_owner_free(owner);
         g_free(po);
 }
 
