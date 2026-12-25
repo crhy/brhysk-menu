@@ -38,6 +38,7 @@ static double now_s(void)
 
 DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GError, g_error_free)
+DEF_AUTOFREE(GFile, g_object_unref)
 
 typedef struct {
         gboolean found;
@@ -50,20 +51,34 @@ static void item_added_cb(__brisk_unused__ BriskBackend *backend, BriskItem *ite
         printf("[%.1fs] item: %s\n", now_s(), brisk_item_get_id(item));
         if (g_strcmp0(brisk_item_get_id(item), "brisk-test-spaced-app.desktop") == 0) {
                 state->found = TRUE;
+                g_object_unref(item);
                 g_main_loop_quit(state->loop);
+                return;
         }
+        /* The backend does not keep a ref: subscribers that do not keep it
+         * must drop it */
+        g_object_unref(item);
+}
+
+static void section_added_cb(__brisk_unused__ BriskBackend *backend, BriskSection *section,
+                             __brisk_unused__ AppState *state)
+{
+        /* The backend hands out floating references; drop the ones we do not
+         * keep */
+        g_object_unref(section);
 }
 
 static gboolean create_apps_dir(gpointer v)
 {
         AppState *state = v;
+        autofree(GFile) *dir_file = NULL;
         GError *error = NULL;
         gchar *desktop_file = NULL;
 
         printf("[%.1fs] creating %s\n", now_s(), state->apps_dir);
 
-        if (!g_file_make_directory_with_parents(g_file_new_for_path(state->apps_dir), NULL,
-                                               &error)) {
+        dir_file = g_file_new_for_path(state->apps_dir);
+        if (!g_file_make_directory_with_parents(dir_file, NULL, &error)) {
                 g_error("cannot create %s: %s", state->apps_dir, error->message);
         }
         g_clear_error(&error);
@@ -128,11 +143,16 @@ int main(void)
                 g_setenv("XDG_DATA_DIRS", xdg, TRUE);
         }
 
-        if (!g_file_make_directory_with_parents(g_file_new_for_path(data_dir), NULL, &error)) {
+        autofree(GFile) *mk_file = NULL;
+
+        mk_file = g_file_new_for_path(data_dir);
+        if (!g_file_make_directory_with_parents(mk_file, NULL, &error)) {
                 g_error("cannot create %s: %s", data_dir, error->message);
         }
         g_clear_error(&error);
-        if (!g_file_make_directory_with_parents(g_file_new_for_path(sys_dir), NULL, &error)) {
+        g_object_unref(mk_file);
+        mk_file = g_file_new_for_path(sys_dir);
+        if (!g_file_make_directory_with_parents(mk_file, NULL, &error)) {
                 g_error("cannot create %s: %s", sys_dir, error->message);
         }
         g_clear_error(&error);
@@ -140,6 +160,7 @@ int main(void)
         backend = brisk_apps_backend_new();
         state.loop = loop = g_main_loop_new(NULL, FALSE);
         g_signal_connect(backend, "item-added", G_CALLBACK(item_added_cb), &state);
+        g_signal_connect(backend, "section-added", G_CALLBACK(section_added_cb), &state);
         brisk_backend_load(backend);
 
         /* The first build runs at idle; the directory appears well after it, so
@@ -148,6 +169,9 @@ int main(void)
         timeout_id = g_timeout_add_seconds(12, timeout_cb, &state);
 
         g_main_loop_run(loop);
+        g_main_loop_unref(loop);
+
+        g_free(state.apps_dir);
 
         if (!state.found) {
                 fprintf(stderr,

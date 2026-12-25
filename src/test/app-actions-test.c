@@ -292,15 +292,18 @@ static void test_icon_override(void)
         autofree(gchar) *image = NULL;
         autofree(gchar) *override_path = NULL;
         autofree(gchar) *icon_path = NULL;
+        autofree(gchar) *xdg = NULL;
         autofree(BriskIconOverride) *override = NULL;
         autofree(GKeyFile) *kf = NULL;
+        autofree(gchar) *val = NULL;
 
         home = g_build_filename(g_get_tmp_dir(), "brhysk-icon-test", NULL);
         src_dir = g_build_filename(home, "src", "applications", "kde", NULL);
         src = g_build_filename(src_dir, "foo.desktop", NULL);
         image = g_build_filename(home, "icon.png", NULL);
 
-        g_setenv("XDG_DATA_HOME", g_build_filename(home, ".local", "share", NULL), TRUE);
+        xdg = g_build_filename(home, ".local", "share", NULL);
+        g_setenv("XDG_DATA_HOME", xdg, TRUE);
         g_setenv("HOME", home, TRUE);
 
         g_mkdir_with_parents(src_dir, 0755);
@@ -339,14 +342,17 @@ static void test_icon_override(void)
                                                     G_KEY_FILE_KEEP_TRANSLATIONS,
                                                     NULL));
         /* Localised keys and Actions groups survive */
-        g_assert_cmpstr(g_key_file_get_string(kf, "Desktop Entry", "Name[de]", NULL),
-                        ==, "Foo DE");
-        g_assert_cmpstr(g_key_file_get_string(kf, "Desktop Entry", "Comment", NULL),
-                        ==, "A comment");
-        g_assert_cmpstr(g_key_file_get_string(kf, "Desktop Action NewWindow", "Name", NULL),
-                        ==, "New Window");
-        g_assert_cmpstr(g_key_file_get_string(kf, "Desktop Entry", "Icon", NULL),
-                        ==, icon_path);
+        val = g_key_file_get_string(kf, "Desktop Entry", "Name[de]", NULL);
+        g_assert_cmpstr(val, ==, "Foo DE");
+        g_clear_pointer(&val, g_free);
+        val = g_key_file_get_string(kf, "Desktop Entry", "Comment", NULL);
+        g_assert_cmpstr(val, ==, "A comment");
+        g_clear_pointer(&val, g_free);
+        val = g_key_file_get_string(kf, "Desktop Action NewWindow", "Name", NULL);
+        g_assert_cmpstr(val, ==, "New Window");
+        g_clear_pointer(&val, g_free);
+        val = g_key_file_get_string(kf, "Desktop Entry", "Icon", NULL);
+        g_assert_cmpstr(val, ==, icon_path);
 }
 
 static void test_custom_icon_detection(void)
@@ -356,13 +362,16 @@ static void test_custom_icon_detection(void)
         autofree(gchar) *override_path = NULL;
         autofree(gchar) *src = NULL;
         autofree(gchar) *icon_line = NULL;
+        autofree(gchar) *xdg = NULL;
+        autofree(gchar) *contents = NULL;
 
-        home = g_build_filename(g_get_tmp_dir(), "brhysk-icon-test", NULL);
+        home = g_build_filename(g_get_tmp_dir(), "brhysk-custom-icon-test", NULL);
         app_dir = g_build_filename(g_get_user_data_dir(), "applications", NULL);
         override_path = g_build_filename(app_dir, "brhysk-custom-src.desktop", NULL);
         src = g_build_filename(g_get_tmp_dir(), "brhysk-custom-src.desktop", NULL);
 
-        g_setenv("XDG_DATA_HOME", g_build_filename(home, ".local", "share", NULL), TRUE);
+        xdg = g_build_filename(home, ".local", "share", NULL);
+        g_setenv("XDG_DATA_HOME", xdg, TRUE);
         g_setenv("HOME", home, TRUE);
 
         g_mkdir_with_parents(app_dir, 0755);
@@ -370,11 +379,11 @@ static void test_custom_icon_detection(void)
 
         icon_line = g_strdup_printf("Icon=%s/icons/spaced-custom/foo.png\n",
                                     g_get_user_data_dir());
-        write_file(override_path,
-                   g_strconcat("[Desktop Entry]\n"
+        contents = g_strconcat("[Desktop Entry]\n"
                                "Name=Foo\n"
                                "Exec=/usr/bin/foo\n",
-                               icon_line, NULL));
+                               icon_line, NULL);
+        write_file(override_path, contents);
         g_assert_true(brisk_app_actions_has_custom_icon(src));
 
         write_file(override_path,
@@ -393,23 +402,33 @@ static void test_owner_lookup_stubs(void)
         autofree(gchar) *tmp = NULL;
         autofree(gchar) *bin = NULL;
         autofree(gchar) *desktop = NULL;
+        autofree(gchar) *dpkg_query = NULL;
+        autofree(gchar) *apt_get = NULL;
+        autofree(gchar) *flatpak_desktop = NULL;
+        autofree(gchar) *flatpak_bin = NULL;
+        autofree(gchar) *flatpak_owner = NULL;
         BriskAppOwner *owner = NULL;
 
         tmp = g_build_filename(g_get_tmp_dir(), "brhysk-owner-test", NULL);
         bin = g_build_filename(tmp, "bin", NULL);
         desktop = g_build_filename(tmp, "testapp.desktop", NULL);
+        dpkg_query = g_build_filename(bin, "dpkg-query", NULL);
+        apt_get = g_build_filename(bin, "apt-get", NULL);
+        flatpak_desktop = g_build_filename(tmp, "flatpak-owner.desktop", NULL);
+        flatpak_bin = g_build_filename(bin, "flatpak", NULL);
+        flatpak_owner = g_build_filename(tmp, "flatpak-owner.desktop", NULL);
         g_mkdir_with_parents(bin, 0755);
 
         write_file(desktop, "[Desktop Entry]\nName=Test\nExec=/usr/bin/testapp\n");
 
         /* dpkg-query stub: owns everything */
-        write_file(g_build_filename(bin, "dpkg-query", NULL),
+        write_file(dpkg_query,
                    "#!/bin/sh\n"
                    "if [ \"$1\" = \"-S\" ]; then echo \"testpkg: $2\"; exit 0; fi\n"
                    "exit 1\n");
-        write_file(g_build_filename(bin, "apt-get", NULL), "#!/bin/sh\nexit 0\n");
-        chmod(g_build_filename(bin, "dpkg-query", NULL), 0755);
-        chmod(g_build_filename(bin, "apt-get", NULL), 0755);
+        write_file(apt_get, "#!/bin/sh\nexit 0\n");
+        chmod(dpkg_query, 0755);
+        chmod(apt_get, 0755);
 
         g_setenv("PATH", bin, TRUE);
 
@@ -420,16 +439,15 @@ static void test_owner_lookup_stubs(void)
         brisk_app_owner_free(owner);
 
         /* flatpak stub: installed for the user */
-        write_file(g_build_filename(tmp, "flatpak-owner.desktop", NULL),
+        write_file(flatpak_desktop,
                    "[Desktop Entry]\n"
                    "Name=Test\n"
                    "Exec=/usr/bin/testapp\n"
                    "X-Flatpak=org.test.App\n");
-        write_file(g_build_filename(bin, "flatpak", NULL), "#!/bin/sh\nexit 0\n");
-        chmod(g_build_filename(bin, "flatpak", NULL), 0755);
+        write_file(flatpak_bin, "#!/bin/sh\nexit 0\n");
+        chmod(flatpak_bin, 0755);
 
-        owner = brisk_app_actions_find_owner(g_build_filename(tmp, "flatpak-owner.desktop",
-                                                               NULL));
+        owner = brisk_app_actions_find_owner(flatpak_owner);
         g_assert_cmpint(owner->kind, ==, BRISK_APP_OWNER_FLATPAK);
         g_assert_cmpstr(owner->id, ==, "org.test.App");
         g_assert_cmpstr(owner->scope, ==, "--user");
@@ -500,12 +518,16 @@ static void test_removal_e2e(void)
         autofree(gchar) *bin = NULL;
         autofree(gchar) *desktop = NULL;
         autofree(gchar) *marker = NULL;
+        autofree(gchar) *dpkg_query = NULL;
+        autofree(gchar) *apt_get = NULL;
         const gchar *path = NULL;
 
         tmp = g_build_filename(g_get_tmp_dir(), "brhysk-e2e-test", NULL);
         bin = g_build_filename(tmp, "bin", NULL);
         desktop = g_build_filename(tmp, "app.desktop", NULL);
         marker = g_build_filename(tmp, "ran.marker", NULL);
+        dpkg_query = g_build_filename(bin, "dpkg-query", NULL);
+        apt_get = g_build_filename(bin, "apt-get", NULL);
         g_mkdir_with_parents(bin, 0755);
 
         write_file(desktop,
@@ -519,13 +541,13 @@ static void test_removal_e2e(void)
         g_assert_cmpstr(path, ==, bin);
         g_setenv("MARKER", marker, TRUE);
 
-        write_file(g_build_filename(bin, "dpkg-query", NULL),
+        write_file(dpkg_query,
                    "#!/bin/sh\n"
                    "if [ \"$1\" = \"-S\" ]; then echo \"testpkg: $2\"; exit 0; fi\n"
                    "exit 1\n");
-        write_file(g_build_filename(bin, "apt-get", NULL), "#!/bin/sh\nexit 0\n");
-        chmod(g_build_filename(bin, "dpkg-query", NULL), 0755);
-        chmod(g_build_filename(bin, "apt-get", NULL), 0755);
+        write_file(apt_get, "#!/bin/sh\nexit 0\n");
+        chmod(dpkg_query, 0755);
+        chmod(apt_get, 0755);
 
         /* Success: pkexec exits 0, "testpkg was removed." dialog */
         run_removal_e2e(bin, desktop, marker,
@@ -556,6 +578,7 @@ static void test_menu_owner_leak(void)
         autofree(gchar) *home = NULL;
         autofree(gchar) *app_dir = NULL;
         autofree(gchar) *desktop = NULL;
+        autofree(gchar) *xdg = NULL;
         GDesktopAppInfo *info = NULL;
         BriskAppsBackend *backend = NULL;
 
@@ -571,7 +594,8 @@ static void test_menu_owner_leak(void)
                    "Exec=/bin/true\n");
 
         g_setenv("HOME", home, TRUE);
-        g_setenv("XDG_DATA_HOME", g_build_filename(home, ".local", "share", NULL), TRUE);
+        xdg = g_build_filename(home, ".local", "share", NULL);
+        g_setenv("XDG_DATA_HOME", xdg, TRUE);
 
         info = g_desktop_app_info_new_from_filename(desktop);
         g_assert_nonnull(info);
@@ -600,6 +624,7 @@ static void test_menu_owner_leak(void)
         /* Clean up */
         {
                 autofree(gchar) *cmd = g_strdup_printf("rm -rf '%s'", home);
+                g_setenv("PATH", "/usr/bin:/bin", TRUE);
                 (void)system(cmd);
         }
 }
