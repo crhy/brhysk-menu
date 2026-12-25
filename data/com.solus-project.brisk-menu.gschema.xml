@@ -21,10 +21,15 @@
       <summary>Favourites</summary>
       <description>Favourite items</description>
     </key>
-    <key type="b" name="dark-theme">
-      <default>false</default>
+    <key type="s" name="dark-theme">
+      <choices>
+        <choice value="auto" />
+        <choice value="true" />
+        <choice value="false" />
+      </choices>
+      <default>'auto'</default>
       <summary>Use dark theme variant for Brisk Menu</summary>
-      <description>Use the dark theme for Brisk Menu aka night mode</description>
+      <description>Use the dark theme for Brisk Menu aka night mode. "auto" follows the dark setting of the GTK theme by itself; "true" and "false" force the variant.</description>
     </key>
     <key type="b" name="rollover-activate">
       <default>false</default>

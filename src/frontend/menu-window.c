@@ -99,8 +99,8 @@ static void brisk_menu_window_init(BriskMenuWindow *self)
         self->binder = brisk_key_binder_new();
         self->launcher = brisk_menu_launcher_new();
 
-        brisk_menu_window_init_settings(self);
         BriskMenuWindowInstance = self;
+        brisk_menu_window_init_settings(self);
 }
 
 static void brisk_menu_window_set_property(GObject *object, guint id, const GValue *value,
