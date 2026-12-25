@@ -172,3 +172,37 @@ test(
     args: ['--dbus', '--', restart_test],
     env: dark_theme_env,
 )
+
+# The menu's English text says Favorites; the built catalogs must answer
+# Favorites in en_US, Favourites in en_GB and Favoriten in German. gettext
+# caches per process, so the test forks one child per language. The .mo files
+# are where i18n.gettext in the translations subproject puts them.
+favorites_text_test = executable(
+    'favorites-text',
+    sources: [
+        'favorites-text.c',
+    ],
+    dependencies: [
+        dep_gio_unix,
+    ],
+    include_directories: [
+        config_h_dir,
+    ],
+)
+
+test(
+    'favorites-text',
+    favorites_text_test,
+    args: [join_paths(meson.build_root(), 'subprojects', 'translations')],
+)
+
+# Every .po file must pass msgfmt --check.
+po_check = find_program('po-check.sh',
+                        dirs: [meson.project_source_root() / 'tests'],
+                        required: true)
+
+test(
+    'po-check',
+    po_check,
+    args: [join_paths(meson.source_root(), 'subprojects', 'translations')],
+)
