@@ -57,6 +57,14 @@ static void check_filters(void)
         g_assert_cmpint(brisk_menu_window_sort(&window, pro, example), <, 0);
         g_assert_cmpint(brisk_menu_window_sort(&window, example, pro), >, 0);
         g_assert_cmpint(brisk_menu_window_sort(&window, pro, pro), ==, 0);
+        /* Searching overrides pin order. Example must beat ExamplePro. */
+        window.search_term = "example";
+        g_assert_cmpint(brisk_menu_window_sort(&window, example, pro), <, 0);
+        g_assert_cmpint(brisk_menu_window_sort(&window, pro, example), >, 0);
+        g_assert_cmpint(brisk_menu_window_sort(&window, example, example), ==, 0);
+        /* Equal prefix matches fall back to display-name order. */
+        window.search_term = "exa";
+        g_assert_cmpint(brisk_menu_window_sort(&window, example, pro), <, 0);
         g_object_unref(pro);
 
         window.item_store = g_hash_table_new(g_str_hash, g_str_equal);

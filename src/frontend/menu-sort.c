@@ -24,25 +24,16 @@ BRISK_END_PEDANTIC
  */
 __brisk_pure__ static gint brisk_get_entry_score(BriskItem *item, const gchar *term)
 {
-        gint score = 0;
-        autofree(gchar) *name = NULL;
-        char *find = NULL;
+        autofree(gchar) *name = g_utf8_casefold(brisk_item_get_name(item), -1);
 
-        name = g_utf8_casefold(brisk_item_get_name(item), -1);
+        /* Rank by match type, independent of name length and byte values. */
         if (g_str_equal(name, term)) {
-                score += 100;
-        } else if (g_str_has_prefix(name, term)) {
-                score += 50;
+                return 3;
         }
-
-        find = strstr(name, term);
-        if (find) {
-                score += 20 + (int)strlen(find);
+        if (g_str_has_prefix(name, term)) {
+                return 2;
         }
-
-        score += strcmp(name, term);
-
-        return score;
+        return strstr(name, term) != NULL ? 1 : 0;
 }
 
 __brisk_pure__ gint brisk_menu_window_sort(BriskMenuWindow *self, BriskItem *itemA,
@@ -56,7 +47,10 @@ __brisk_pure__ gint brisk_menu_window_sort(BriskMenuWindow *self, BriskItem *ite
         if (self->search_term) {
                 sc1 = brisk_get_entry_score(itemA, self->search_term);
                 sc2 = brisk_get_entry_score(itemB, self->search_term);
-                return (sc1 > sc2) - (sc1 - sc2);
+                if (sc1 != sc2) {
+                        return sc1 > sc2 ? -1 : 1;
+                }
+                goto basic_sort;
         }
 
         if (!self->active_section) {
@@ -76,19 +70,9 @@ __brisk_pure__ gint brisk_menu_window_sort(BriskMenuWindow *self, BriskItem *ite
 
 basic_sort:
         /* Ensure we compare lower case only */
-        gchar *keyA = NULL;
-        gchar *keyB = NULL;
-        gint cmp = 0;
-
         nameA = g_utf8_strdown(brisk_item_get_display_name(itemA), -1);
         nameB = g_utf8_strdown(brisk_item_get_display_name(itemB), -1);
-        keyA = g_utf8_collate_key(nameA, -1);
-        keyB = g_utf8_collate_key(nameB, -1);
-        cmp = g_strcmp0(keyA, keyB);
-        g_free(keyA);
-        g_free(keyB);
-
-        return cmp;
+        return g_utf8_collate(nameA, nameB);
 }
 
 /*
