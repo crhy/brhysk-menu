@@ -206,3 +206,8 @@ test(
     po_check,
     args: [join_paths(meson.source_root(), 'subprojects', 'translations')],
 )
+
+category_test = executable('category-test', 'category-test.c', dependencies: [link_libfrontend])
+test('categories', under_xvfb,
+     args: ['--', meson.project_source_root() / 'tests/category-menu.sh', category_test],
+     env: dark_theme_env, timeout: 10)

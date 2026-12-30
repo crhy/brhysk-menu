@@ -92,10 +92,11 @@ DEF_AUTOFREE(gstrv, g_strfreev)
 DEF_AUTOFREE(GSimpleAction, g_object_unref)
 
 static gboolean brisk_apps_backend_load(BriskBackend *backend);
-static gboolean brisk_apps_backend_build_from_tree(BriskAppsBackend *self, const gchar *id);
+static gboolean brisk_apps_backend_build_from_tree(BriskAppsBackend *self, const gchar *id,
+                                                GHashTable *seen);
 static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
                                             MateMenuTreeDirectory *directory,
-                                            MateMenuTreeDirectory *root);
+                                            MateMenuTreeDirectory *root, GHashTable *seen);
 static void brisk_apps_backend_changed(BriskAppsBackend *backend, gpointer v);
 static gboolean brisk_apps_backend_reload(BriskAppsBackend *backend);
 static void brisk_apps_backend_dir_changed(GFileMonitor *fm, GFile *file, GFile *other,
@@ -584,6 +585,10 @@ static gint brisk_apps_backend_sort_section(gconstpointer a, gconstpointer b)
  */
 static gboolean brisk_apps_backend_init_menus(BriskAppsBackend *self)
 {
+        /* Nested menus flatten into the same top-level section. Keep this
+         * index local to one load so refreshes start with a clean slate. */
+        GHashTable *seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+
         /* This idle source runs once; forget its id so dispose will not try to
          * remove an already-removed source. */
         self->idle_source_id = 0;
@@ -591,13 +596,15 @@ static gboolean brisk_apps_backend_init_menus(BriskAppsBackend *self)
         brisk_apps_backend_reset_pending(self);
 
         /* Now load them again */
-        if (!brisk_apps_backend_build_from_tree(self, APPS_MENU_ID)) {
+        if (!brisk_apps_backend_build_from_tree(self, APPS_MENU_ID, seen)) {
                 g_warning("Failed to load required apps menu id: %s", APPS_MENU_ID);
         }
 
-        if (!brisk_apps_backend_build_from_tree(self, SETTINGS_MENU_ID)) {
+        if (!brisk_apps_backend_build_from_tree(self, SETTINGS_MENU_ID, seen)) {
                 g_warning("Failed to load settings menu id: %s", SETTINGS_MENU_ID);
         }
+
+        g_hash_table_unref(seen);
 
         /* Sort before display */
         self->pending_sections =
@@ -722,7 +729,8 @@ static gboolean brisk_apps_backend_load(BriskBackend *backend)
  *
  * Begin building content using the given tree ID, cleaning up once it's done.
  */
-static gboolean brisk_apps_backend_build_from_tree(BriskAppsBackend *self, const gchar *menu_id)
+static gboolean brisk_apps_backend_build_from_tree(BriskAppsBackend *self, const gchar *menu_id,
+                                                GHashTable *seen)
 {
         autofree(MateMenuTree) *tree = NULL;
         autofree(MateMenuTreeDirectory) *dir = NULL;
@@ -742,7 +750,7 @@ static gboolean brisk_apps_backend_build_from_tree(BriskAppsBackend *self, const
         if (!dir) {
                 return FALSE;
         }
-        brisk_apps_backend_recurse_root(self, dir, dir);
+        brisk_apps_backend_recurse_root(self, dir, dir, seen);
         return TRUE;
 }
 
@@ -770,7 +778,7 @@ static gchar *brisk_apps_backend_get_entry_section(MateMenuTreeDirectory *parent
  */
 static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
                                             MateMenuTreeDirectory *directory,
-                                            MateMenuTreeDirectory *root)
+                                            MateMenuTreeDirectory *root, GHashTable *seen)
 {
         autofree(MateMenuTreeIter) *iter = NULL;
         MateMenuTreeItemType type;
@@ -808,7 +816,7 @@ static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
 
                 recurse_root:
                         /* Descend into the section */
-                        brisk_apps_backend_recurse_root(self, dir, root);
+                        brisk_apps_backend_recurse_root(self, dir, root, seen);
                 } break;
                 case MATEMENU_TREE_ITEM_ENTRY: {
                         autofree(MateMenuTreeEntry) *entry = matemenu_tree_iter_get_entry(iter);
@@ -825,6 +833,11 @@ static void brisk_apps_backend_recurse_root(BriskAppsBackend *self,
                         }
 
                         section_id = brisk_apps_backend_get_entry_section(directory, entry);
+
+                        /* Section IDs come from a single path component. */
+                        if (!g_hash_table_add(seen, g_strconcat(section_id, "/", desktop_file, NULL))) {
+                                break;
+                        }
 
                         /* Must have a desktop file */
                         info = g_desktop_app_info_new_from_filename(desktop_file);
