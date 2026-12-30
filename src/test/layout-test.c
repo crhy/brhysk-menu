@@ -255,6 +255,17 @@ int main(int argc, char **argv)
         count_rail(base, 1);
         g_settings_set_strv(settings, "favourites", pins); count_rows(apps, 12);
         count_rail(base, 12);
+        if (!g_str_equal(layout, "default")) {
+                /* A new account has no favourites: the menu opens on every app,
+                 * never on an empty Pinned list (1.27 live system). */
+                const gchar *none[] = {NULL};
+                g_settings_set_strv(settings, "favourites", none);
+                gtk_widget_hide(window); pump(50);
+                g_assert_cmpstr(brisk_section_get_id(base->active_section), ==, "all-items:main");
+                count_rows(apps, 12);
+                g_settings_set_strv(settings, "favourites", pins);
+                gtk_widget_show(window); pump(50);
+        }
 
         if (!g_str_equal(layout, "default")) {
                 gtk_widget_grab_focus(base->search); press(window, GDK_KEY_Tab, 0);

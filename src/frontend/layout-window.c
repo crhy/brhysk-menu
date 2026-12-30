@@ -52,10 +52,23 @@ static gint brisk_layout_window_sort(GtkFlowBoxChild *row1, GtkFlowBoxChild *row
 static void refresh_rail(BriskMenuWindow *base);
 static void sync_all_button(BriskLayoutWindow *self);
 
+/* The name shown with the user's picture: the full name, or the login name
+ * on an account without one (GLib then says "Unknown", as on a live system). */
+static const gchar *display_name(void)
+{
+        const gchar *name = g_get_real_name();
+        return name && *name && g_strcmp0(name, "Unknown") != 0 ? name : g_get_user_name();
+}
+
 static void select_initial_section(BriskMenuWindow *base)
 {
         const gchar *id = BRISK_LAYOUT_WINDOW(base)->layout->id;
-        if (g_str_equal(id, "macos") || g_str_equal(id, "ubuntu") || g_str_equal(id, "android")) {
+        /* A new account has no favourites yet: open on every app rather than
+         * an empty Pinned list (seen on the 1.27 live system). */
+        gchar **pins = g_settings_get_strv(base->settings, "favourites");
+        gboolean no_pins = !pins || !pins[0];
+        g_strfreev(pins);
+        if (no_pins || g_str_equal(id, "macos") || g_str_equal(id, "ubuntu") || g_str_equal(id, "android")) {
                 GtkWidget *all = g_hash_table_lookup(base->item_store, "all-items:main");
                 if (GTK_IS_TOGGLE_BUTTON(all)) {
                         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(all), TRUE);
@@ -718,7 +731,7 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                 gtk_widget_set_name(header, "layout-user");
                 gtk_style_context_add_class(gtk_widget_get_style_context(header), "title");
                 gtk_box_pack_start(GTK_BOX(header), user_picture(48), FALSE, FALSE, 0);
-                GtkWidget *name = gtk_label_new(g_get_real_name());
+                GtkWidget *name = gtk_label_new(display_name());
                 gtk_label_set_ellipsize(GTK_LABEL(name), PANGO_ELLIPSIZE_END);
                 gtk_box_pack_start(GTK_BOX(header), name, FALSE, FALSE, 0);
                 gtk_box_pack_start(GTK_BOX(root), header, FALSE, FALSE, 0);
@@ -787,7 +800,7 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                         GtkWidget *picture = user_picture(48);
                         gtk_widget_set_halign(picture, GTK_ALIGN_CENTER);
                         gtk_box_pack_start(GTK_BOX(side), picture, FALSE, FALSE, 8);
-                        add_place(self, side, g_get_real_name(), NULL, g_get_home_dir());
+                        add_place(self, side, display_name(), NULL, g_get_home_dir());
                 }
                 gtk_box_pack_start(GTK_BOX(side), self->categories_scroll, TRUE, TRUE, 0);
                 if (p->categories == GTK_POS_LEFT)
@@ -873,7 +886,7 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                                           G_CALLBACK(brisk_menu_window_shutdown));
                 }
         } else {
-                GtkWidget *user = gtk_label_new(g_get_real_name());
+                GtkWidget *user = gtk_label_new(display_name());
                 gtk_label_set_ellipsize(GTK_LABEL(user), PANGO_ELLIPSIZE_END);
                 gtk_box_pack_start(GTK_BOX(self->footer), user, TRUE, TRUE, 0);
                 GtkWidget *box = p->rail ? self->rail : self->footer;

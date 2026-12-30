@@ -51,8 +51,9 @@ static void check_independent_menus(BriskFavouritesBackend *first, BriskItem *ex
 
         g_settings_set_strv(first->settings, "favourites", empty);
         handler = g_signal_connect(first, "invalidate-filter", G_CALLBACK(count_refresh), &refreshes);
-        first->active_item = example;
-        second->active_item = pro;
+        /* The backend owns a reference to its active item. */
+        g_set_object(&first->active_item, example);
+        g_set_object(&second->active_item, pro);
         g_action_activate(G_ACTION(first->action_add), NULL);
         g_assert_true(brisk_favourites_backend_is_pinned(first, example));
         g_assert_true(brisk_favourites_backend_is_pinned(second, example));
@@ -60,7 +61,7 @@ static void check_independent_menus(BriskFavouritesBackend *first, BriskItem *ex
         g_assert_true(second->active_item == pro);
         g_assert_cmpuint(refreshes, ==, 1);
 
-        first->active_item = example;
+        g_set_object(&first->active_item, example);
         g_action_activate(G_ACTION(first->action_remove), NULL);
         g_assert_false(brisk_favourites_backend_is_pinned(first, example));
         g_assert_false(brisk_favourites_backend_is_pinned(second, example));

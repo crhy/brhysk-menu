@@ -65,7 +65,9 @@ static GMenu *brisk_favourites_backend_get_item_actions(BriskBackend *backend, B
         g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(self->action_add));
         g_action_map_add_action(G_ACTION_MAP(group), G_ACTION(self->action_remove));
 
-        self->active_item = item;
+        /* Hold the item: the menu can rebuild its buttons (and drop their
+         * items) while this context menu is open, e.g. Mint's favourites strip. */
+        g_set_object(&self->active_item, item);
 
         ret = g_menu_new();
 
@@ -97,6 +99,7 @@ static void brisk_favourites_backend_dispose(GObject *obj)
         g_clear_object(&self->action_add_desktop);
         g_clear_object(&self->action_remove_desktop);
         g_clear_object(&self->settings);
+        g_clear_object(&self->active_item);
         g_clear_pointer(&self->favourites, g_hash_table_unref);
         G_OBJECT_CLASS(brisk_favourites_backend_parent_class)->dispose(obj);
 }
@@ -213,8 +216,8 @@ static void brisk_favourites_backend_pin_item(__brisk_unused__ GSimpleAction *ac
                 return;
         }
 
-        const gchar *item_id = brisk_item_get_id(self->active_item);
-        self->active_item = NULL;
+        g_autofree gchar *item_id = g_strdup(brisk_item_get_id(self->active_item));
+        g_clear_object(&self->active_item);
 
         /* prevent duping.. */
         if (g_hash_table_contains(self->favourites, item_id)) {
@@ -246,8 +249,8 @@ static void brisk_favourites_backend_unpin_item(__brisk_unused__ GSimpleAction *
                 return;
         }
 
-        const gchar *item_id = brisk_item_get_id(self->active_item);
-        self->active_item = NULL;
+        g_autofree gchar *item_id = g_strdup(brisk_item_get_id(self->active_item));
+        g_clear_object(&self->active_item);
 
         old = g_settings_get_strv(self->settings, "favourites");
         array = g_array_new(TRUE, TRUE, sizeof(gchar *));
