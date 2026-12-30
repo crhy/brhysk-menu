@@ -197,7 +197,7 @@ __brisk_pure__ static gboolean brisk_apps_array_contains(const gchar **fields, s
                 if (!fields[i]) {
                         continue;
                 }
-                autofree(gchar) *contents = g_strstrip(g_ascii_strdown(fields[i], -1));
+                autofree(gchar) *contents = g_strstrip(g_utf8_casefold(fields[i], -1));
                 if (g_str_match_string(term, contents, TRUE)) {
                         return TRUE;
                 }

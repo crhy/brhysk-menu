@@ -28,7 +28,7 @@ __brisk_pure__ static gint brisk_get_entry_score(BriskItem *item, const gchar *t
         autofree(gchar) *name = NULL;
         char *find = NULL;
 
-        name = g_ascii_strdown(brisk_item_get_name(item), -1);
+        name = g_utf8_casefold(brisk_item_get_name(item), -1);
         if (g_str_equal(name, term)) {
                 score += 100;
         } else if (g_str_has_prefix(name, term)) {

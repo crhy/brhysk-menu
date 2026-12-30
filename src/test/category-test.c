@@ -58,6 +58,8 @@ static void check_filters(void)
                 BriskSection *section = g_ptr_array_index(sections, i);
                 check_view(&window, buttons, section, "example", 1);
                 check_view(&window, buttons, section, "image editor", 1);
+                check_view(&window, buttons, section, "fét", 1);
+                check_view(&window, buttons, section, "rasse", 1);
                 check_view(&window, buttons, section, "unmatched", 0);
                 check_view(&window, buttons, section, NULL, 1);
         }

@@ -106,8 +106,8 @@ void brisk_menu_window_search(BriskMenuWindow *self, GtkEntry *entry)
         search_term = gtk_entry_get_text(entry);
         g_clear_pointer(&self->search_term, g_free);
 
-        /* New search term, always lower case for simplicity */
-        self->search_term = g_strstrip(g_ascii_strdown(search_term, -1));
+        /* Fold once per query, using the same Unicode rules as matching and ranking */
+        self->search_term = g_strstrip(g_utf8_casefold(search_term, -1));
 
         /* Reset our search term if it's not valid anymore, or whitespace */
         if (strlen(self->search_term) > 0) {
