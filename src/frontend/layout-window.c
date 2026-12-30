@@ -12,16 +12,16 @@
 G_DEFINE_TYPE(BriskLayoutWindow, brisk_layout_window, BRISK_TYPE_MENU_WINDOW)
 
 static const BriskLayout layouts[] = {
-        /* id       width height columns categories    bottom center places rail raised */
-        {"win311",   640, 460, 4, GTK_POS_TOP,    TRUE,  FALSE, FALSE, FALSE, TRUE},
-        {"winxp",    580, 580, 1, GTK_POS_RIGHT,  TRUE,  FALSE, TRUE,  FALSE, FALSE},
-        {"win7",     560, 600, 1, GTK_POS_RIGHT,  TRUE,  FALSE, TRUE,  FALSE, FALSE},
-        {"win11",    760, 660, 6, GTK_POS_TOP,    FALSE, TRUE,  FALSE, FALSE, FALSE},
-        {"macos",    900, 640, 6, GTK_POS_BOTTOM, FALSE, TRUE,  FALSE, FALSE, FALSE},
-        {"ubuntu",   960, 680, 6, GTK_POS_LEFT,   FALSE, TRUE,  FALSE, FALSE, FALSE},
-        {"mint",     740, 560, 1, GTK_POS_LEFT,   TRUE,  FALSE, FALSE, TRUE,  FALSE},
-        {"android",  480, 700, 4, GTK_POS_TOP,    TRUE,  TRUE,  FALSE, FALSE, FALSE},
-        {"geoworks", 460, 520, 1, GTK_POS_LEFT,   TRUE,  FALSE, FALSE, FALSE, TRUE},
+        /* id       width height columns categories  bottom center places rail  raised fullscr start heading */
+        {"win311",   640, 460, 4, GTK_POS_TOP,    TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, NULL},
+        {"winxp",    420, 520, 1, GTK_POS_RIGHT,  TRUE,  FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  NULL},
+        {"win7",     420, 540, 1, GTK_POS_RIGHT,  TRUE,  FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  NULL},
+        {"win11",    640, 680, 6, GTK_POS_TOP,    FALSE, TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, N_("Pinned")},
+        {"macos",   1920,1080, 7, GTK_POS_BOTTOM, FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, NULL},
+        {"ubuntu",  1920,1080, 8, GTK_POS_LEFT,   FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, NULL},
+        {"mint",     620, 540, 1, GTK_POS_LEFT,   FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, NULL},
+        {"android",  480, 700, 4, GTK_POS_TOP,    TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, NULL},
+        {"geoworks", 460, 520, 1, GTK_POS_LEFT,   TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, NULL},
 };
 
 const BriskLayout *brisk_layout_lookup(const gchar *id)
@@ -50,6 +50,7 @@ static void brisk_layout_window_set_filters_enabled(BriskLayoutWindow *self, gbo
 static gboolean brisk_layout_window_filter_apps(GtkFlowBoxChild *row, gpointer v);
 static gint brisk_layout_window_sort(GtkFlowBoxChild *row1, GtkFlowBoxChild *row2, gpointer v);
 static void refresh_rail(BriskMenuWindow *base);
+static void sync_all_button(BriskLayoutWindow *self);
 
 static void select_initial_section(BriskMenuWindow *base)
 {
@@ -102,10 +103,11 @@ static void brisk_layout_window_add_item(BriskMenuWindow *self, BriskItem *item,
                 gtk_label_set_max_width_chars(GTK_LABEL(BRISK_DASH_ENTRY_BUTTON(button)->label), 12);
                 /* Launchpad and Ubuntu's app grid show large icons. */
                 const gchar *id = view->layout->id;
-                gint size = g_str_equal(id, "macos") || g_str_equal(id, "ubuntu") ? 72 : 48;
+                gint size = view->layout->fullscreen ? view->icon_size : g_str_equal(id, "win11") ? 32 : 48;
                 gtk_image_set_pixel_size(GTK_IMAGE(BRISK_DASH_ENTRY_BUTTON(button)->image), size);
         }
-        if (view->layout->raised) {
+        /* Geoworks draws framed buttons; Program Manager groups show bare icons. */
+        if (view->layout->raised && !g_str_equal(view->layout->id, "win311")) {
                 gtk_style_context_remove_class(gtk_widget_get_style_context(GTK_WIDGET(button)), "flat");
                 gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NORMAL);
         }
@@ -308,6 +310,7 @@ static void brisk_layout_window_on_toggled(BriskMenuWindow *self, GtkWidget *but
 
         cat = BRISK_CLASSIC_CATEGORY_BUTTON(button);
         g_object_get(cat, "section", &self->active_section, NULL);
+        sync_all_button(BRISK_LAYOUT_WINDOW(self));
 
         /* Start the filter. */
         brisk_layout_window_invalidate_filter(self, NULL);
@@ -434,6 +437,14 @@ static const gchar *brisk_layout_window_get_id(BriskMenuWindow *base)
 
 /* Position in logical pixels, including on a scaled display or a monitor whose
  * origin is not zero. Size is bounded before placement on every opening. */
+static void resize_icon(GtkWidget *row, gpointer data)
+{
+        BriskLayoutWindow *self = data;
+        GtkWidget *button = GTK_IS_BIN(row) ? gtk_bin_get_child(GTK_BIN(row)) : NULL;
+        if (BRISK_IS_DASH_ENTRY_BUTTON(button))
+                gtk_image_set_pixel_size(GTK_IMAGE(BRISK_DASH_ENTRY_BUTTON(button)->image), self->icon_size);
+}
+
 static void brisk_layout_window_position(BriskMenuWindow *base)
 {
         BriskLayoutWindow *self = BRISK_LAYOUT_WINDOW(base);
@@ -452,6 +463,22 @@ static void brisk_layout_window_position(BriskMenuWindow *base)
         if (base->position == GTK_POS_BOTTOM) area.height -= ph;
         if (base->position == GTK_POS_LEFT) { area.x += pw; area.width -= pw; }
         if (base->position == GTK_POS_RIGHT) area.width -= pw;
+        if (self->layout->fullscreen) {
+                /* Launchpad and GNOME's app grid cover the whole work area. */
+                gtk_window_resize(GTK_WINDOW(self), MAX(1, area.width), MAX(1, area.height));
+                /* Margins and icons scale with the screen, as Launchpad's and
+                 * GNOME's do: 72 px icons at 1080 logical pixels, smaller on a
+                 * 768-line laptop, never wider than the screen. */
+                gtk_widget_set_margin_start(self->apps, area.width / 10);
+                gtk_widget_set_margin_end(self->apps, area.width / 10);
+                gint size = CLAMP(area.height / 15, 40, 96);
+                if (size != self->icon_size) {
+                        self->icon_size = size;
+                        gtk_container_foreach(GTK_CONTAINER(self->apps), resize_icon, self);
+                }
+                gtk_window_move(GTK_WINDOW(self), area.x, area.y);
+                return;
+        }
         gint width = MIN(self->layout->width, MAX(1, area.width));
         gint height = MIN(self->layout->height, MAX(1, area.height));
         gtk_window_resize(GTK_WINDOW(self), width, height);
@@ -511,22 +538,103 @@ static gboolean layout_keys(GtkWidget *widget, GdkEventKey *event, gpointer data
 static void open_place(GtkButton *button, gpointer data)
 {
         BriskMenuWindow *base = data;
-        const gchar *path = g_object_get_data(G_OBJECT(button), "path");
-        gchar *uri = g_filename_to_uri(path, NULL, NULL);
+        const gchar *uri = g_object_get_data(G_OBJECT(button), "uri");
+        const gchar *command = g_object_get_data(G_OBJECT(button), "command");
         GError *error = NULL;
-        if (uri && g_app_info_launch_default_for_uri(uri, NULL, &error))
-                gtk_widget_hide(GTK_WIDGET(base));
+        gboolean ok = FALSE;
+        if (command) {
+                GAppInfo *app = g_app_info_create_from_commandline(command, NULL, G_APP_INFO_CREATE_NONE, &error);
+                if (app) { ok = g_app_info_launch(app, NULL, NULL, &error); g_object_unref(app); }
+        } else if (uri) ok = g_app_info_launch_default_for_uri(uri, NULL, &error);
+        if (ok) gtk_widget_hide(GTK_WIDGET(base));
         if (error) { g_warning("Cannot open place: %s", error->message); g_error_free(error); }
+}
+
+/* A place opens a folder or location (uri) or runs a tool (command). The Start
+ * menus of Windows XP and 7 show an icon beside each; other layouts a button. */
+static void add_place_full(BriskLayoutWindow *self, GtkWidget *box, const gchar *name,
+                           const gchar *icon, const gchar *uri, const gchar *command)
+{
+        if (!uri && !command) return;
+        GtkWidget *button = gtk_button_new_with_label(name);
+        if (self->layout->start_menu && icon) {
+                GtkWidget *image = gtk_image_new_from_icon_name(icon, GTK_ICON_SIZE_LARGE_TOOLBAR);
+                gtk_button_set_image(GTK_BUTTON(button), image);
+                gtk_button_set_always_show_image(GTK_BUTTON(button), TRUE);
+                gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
+                gtk_widget_set_halign(gtk_bin_get_child(GTK_BIN(button)), GTK_ALIGN_START);
+        }
+        gtk_style_context_add_class(gtk_widget_get_style_context(button), "place");
+        if (uri) g_object_set_data_full(G_OBJECT(button), "uri", g_strdup(uri), g_free);
+        if (command) g_object_set_data_full(G_OBJECT(button), "command", g_strdup(command), g_free);
+        g_signal_connect(button, "clicked", G_CALLBACK(open_place), self);
+        gtk_box_pack_start(GTK_BOX(box), button, FALSE, FALSE, 0);
+}
+
+static void add_place(BriskLayoutWindow *self, GtkWidget *box, const gchar *name,
+                      const gchar *icon, const gchar *path)
+{
+        if (!path) return;
+        gchar *uri = g_filename_to_uri(path, NULL, NULL);
+        add_place_full(self, box, name, icon, uri, NULL);
         g_free(uri);
 }
 
-static void add_place(BriskLayoutWindow *self, GtkWidget *box, const gchar *name, const gchar *path)
+/* The user's picture (~/.face, as MATE and LightDM use it) or a generic one. */
+static GtkWidget *user_picture(gint size)
 {
-        if (!path) return;
-        GtkWidget *button = gtk_button_new_with_label(name);
-        g_object_set_data_full(G_OBJECT(button), "path", g_strdup(path), g_free);
-        g_signal_connect(button, "clicked", G_CALLBACK(open_place), self);
-        gtk_box_pack_start(GTK_BOX(box), button, FALSE, FALSE, 0);
+        gchar *face = g_build_filename(g_get_home_dir(), ".face", NULL);
+        GtkWidget *image = NULL;
+        GdkPixbuf *pixbuf = g_file_test(face, G_FILE_TEST_IS_REGULAR) ?
+                gdk_pixbuf_new_from_file_at_scale(face, size, size, TRUE, NULL) : NULL;
+        g_free(face);
+        if (pixbuf) { image = gtk_image_new_from_pixbuf(pixbuf); g_object_unref(pixbuf); }
+        else {
+                image = gtk_image_new_from_icon_name("avatar-default", GTK_ICON_SIZE_DIALOG);
+                gtk_image_set_pixel_size(GTK_IMAGE(image), size);
+        }
+        gtk_style_context_add_class(gtk_widget_get_style_context(image), "user-picture");
+        return image;
+}
+
+static gboolean showing_all(BriskMenuWindow *base)
+{
+        return base->active_section &&
+               g_str_equal(brisk_section_get_id(base->active_section), "all-items:main");
+}
+
+static void sync_all_button(BriskLayoutWindow *self)
+{
+        if (!self->all_button) return;
+        gboolean all = showing_all(BRISK_MENU_WINDOW(self));
+        const gchar *more = self->layout->heading ? _("All apps") : _("All Programs");
+        gtk_button_set_label(GTK_BUTTON(self->all_button), all ? _("Back") : more);
+        gtk_image_set_from_icon_name(GTK_IMAGE(gtk_button_get_image(GTK_BUTTON(self->all_button))),
+                all ? "go-previous-symbolic" : "go-next-symbolic", GTK_ICON_SIZE_BUTTON);
+}
+
+/* "All Programs" / "All apps": the full list, and back to the pinned apps. */
+static void all_clicked(GtkButton *button, gpointer data)
+{
+        BriskMenuWindow *base = data;
+        (void)button;
+        GtkWidget *all = g_hash_table_lookup(base->item_store, "all-items:main");
+        if (showing_all(base)) brisk_menu_window_select_sections(base);
+        else if (GTK_IS_TOGGLE_BUTTON(all)) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(all), TRUE);
+}
+
+static GtkWidget *all_button_new(BriskLayoutWindow *self)
+{
+        GtkWidget *button = gtk_button_new_with_label("");
+        gtk_button_set_image(GTK_BUTTON(button), gtk_image_new_from_icon_name("go-next-symbolic", GTK_ICON_SIZE_BUTTON));
+        gtk_button_set_image_position(GTK_BUTTON(button), GTK_POS_RIGHT);
+        gtk_button_set_always_show_image(GTK_BUTTON(button), TRUE);
+        gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
+        gtk_style_context_add_class(gtk_widget_get_style_context(button), "all-apps");
+        g_signal_connect(button, "clicked", G_CALLBACK(all_clicked), self);
+        self->all_button = button;
+        sync_all_button(self);
+        return button;
 }
 
 static void favorites_clicked(GtkButton *button, gpointer data)
@@ -537,14 +645,18 @@ static void favorites_clicked(GtkButton *button, gpointer data)
         brisk_menu_window_select_sections(base);
 }
 
-static void session_button(BriskLayoutWindow *self, const gchar *icon, const gchar *label,
-                           GCallback callback)
+static void session_button_in(BriskLayoutWindow *self, GtkWidget *box, const gchar *icon,
+                              const gchar *label, gboolean show_label, GCallback callback)
 {
         GtkWidget *button = gtk_button_new_from_icon_name(icon, GTK_ICON_SIZE_BUTTON);
+        if (show_label) {
+                gtk_button_set_label(GTK_BUTTON(button), label);
+                gtk_button_set_always_show_image(GTK_BUTTON(button), TRUE);
+        }
         gtk_style_context_add_class(gtk_widget_get_style_context(button), "session-button");
         gtk_widget_set_tooltip_text(button, label);
         atk_object_set_name(gtk_widget_get_accessible(button), label);
-        gtk_box_pack_end(GTK_BOX(self->footer), button, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(box), button, FALSE, FALSE, 0);
         g_signal_connect_swapped(button, "clicked", callback, self);
 }
 
@@ -580,20 +692,47 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         gtk_window_set_default_size(GTK_WINDOW(self), p->width, p->height);
         brisk_menu_window_configure_grabs(base);
 
+        {
+                /* Glass where the original has it (Aero, acrylic, Launchpad): an
+                 * alpha window under a compositor, marked "composited" so theme
+                 * CSS uses translucent panes only where they can show through.
+                 * Without a compositor every layout stays opaque. */
+                GdkScreen *screen = gtk_widget_get_screen(GTK_WIDGET(self));
+                GdkVisual *visual = gdk_screen_get_rgba_visual(screen);
+                if (visual && gdk_screen_is_composited(screen)) {
+                        gtk_widget_set_visual(GTK_WIDGET(self), visual);
+                        gtk_style_context_add_class(style, "composited");
+                }
+        }
         GtkWidget *root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-        gtk_container_set_border_width(GTK_CONTAINER(root), p->raised ? 4 : 12);
+        gtk_container_set_border_width(GTK_CONTAINER(root), p->raised ? 4 : p->start_menu ? 0 : p->fullscreen ? 48 : 12);
         gtk_container_add(GTK_CONTAINER(self), root);
-        if (p->raised || p->places) {
-                GtkWidget *title = gtk_label_new(p->raised ?
-                    (g_str_equal(p->id, "win311") ? _("Program Manager") : _("Express Menu")) : g_get_real_name());
+        if (p->raised) {
+                GtkWidget *title = gtk_label_new(g_str_equal(p->id, "win311") ? _("Program Manager") : _("Express Menu"));
                 gtk_style_context_add_class(gtk_widget_get_style_context(title), "title");
                 gtk_box_pack_start(GTK_BOX(root), title, FALSE, FALSE, 4);
         }
+        if (p->start_menu && g_str_equal(p->id, "winxp")) {
+                /* Windows XP: the user's picture and name in the blue header. */
+                GtkWidget *header = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+                gtk_widget_set_name(header, "layout-user");
+                gtk_style_context_add_class(gtk_widget_get_style_context(header), "title");
+                gtk_box_pack_start(GTK_BOX(header), user_picture(48), FALSE, FALSE, 0);
+                GtkWidget *name = gtk_label_new(g_get_real_name());
+                gtk_label_set_ellipsize(GTK_LABEL(name), PANGO_ELLIPSIZE_END);
+                gtk_box_pack_start(GTK_BOX(header), name, FALSE, FALSE, 0);
+                gtk_box_pack_start(GTK_BOX(root), header, FALSE, FALSE, 0);
+        }
         base->search = gtk_search_entry_new();
         gtk_widget_set_name(base->search, "layout-search");
-        gtk_entry_set_placeholder_text(GTK_ENTRY(base->search), _("Type to search…"));
+        gtk_entry_set_placeholder_text(GTK_ENTRY(base->search),
+                p->start_menu ? _("Search programs and files") : _("Type to search…"));
         g_signal_connect_swapped(base->search, "changed", G_CALLBACK(brisk_menu_window_search), self);
         g_signal_connect_swapped(base->search, "activate", G_CALLBACK(brisk_layout_window_key_activate), self);
+        if (p->fullscreen) {
+                gtk_widget_set_halign(base->search, GTK_ALIGN_CENTER);
+                gtk_entry_set_width_chars(GTK_ENTRY(base->search), 28);
+        }
         if (!p->search_bottom) gtk_box_pack_start(GTK_BOX(root), base->search, FALSE, FALSE, 0);
 
         self->categories_scroll = gtk_scrolled_window_new(NULL, NULL);
@@ -601,6 +740,9 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(self->categories_scroll),
                 horizontal ? GTK_POLICY_AUTOMATIC : GTK_POLICY_NEVER,
                 horizontal ? GTK_POLICY_NEVER : GTK_POLICY_AUTOMATIC);
+        /* Layouts without a category bar keep the radios (filtering, the All
+         * switch, keyboard) but never show them, as their originals do. */
+        if (!brisk_layout_has_categories(p)) gtk_widget_set_no_show_all(self->categories_scroll, TRUE);
         base->section_box_holder = gtk_box_new(horizontal ? GTK_ORIENTATION_HORIZONTAL : GTK_ORIENTATION_VERTICAL, 4);
         gtk_style_context_add_class(gtk_widget_get_style_context(base->section_box_holder), BRISK_STYLE_SIDEBAR);
         gtk_container_add(GTK_CONTAINER(self->categories_scroll), base->section_box_holder);
@@ -609,8 +751,18 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         gtk_box_pack_start(GTK_BOX(base->section_box_holder), base->section_box_leader, FALSE, FALSE, 0);
         if (p->categories == GTK_POS_TOP)
                 gtk_box_pack_start(GTK_BOX(root), self->categories_scroll, FALSE, FALSE, 0);
+        if (p->heading) {
+                /* Windows 11: "Pinned" over the grid, "All apps >" at its right. */
+                GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+                gtk_widget_set_name(row, "layout-heading");
+                GtkWidget *title = gtk_label_new(_(p->heading));
+                gtk_style_context_add_class(gtk_widget_get_style_context(title), "heading");
+                gtk_box_pack_start(GTK_BOX(row), title, FALSE, FALSE, 0);
+                gtk_box_pack_end(GTK_BOX(row), all_button_new(self), FALSE, FALSE, 0);
+                gtk_box_pack_start(GTK_BOX(root), row, FALSE, FALSE, 0);
+        }
 
-        self->body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, p->raised ? 4 : 12);
+        self->body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, p->raised ? 4 : p->start_menu ? 0 : 12);
         gtk_box_pack_start(GTK_BOX(root), self->body, TRUE, TRUE, 0);
         if (p->rail) {
                 self->rail = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
@@ -627,18 +779,39 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                 gtk_box_pack_start(GTK_BOX(self->rail), rail_scroll, TRUE, TRUE, 0);
                 gtk_box_pack_start(GTK_BOX(self->body), self->rail, FALSE, FALSE, 0);
         }
-        GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
+        GtkWidget *side = gtk_box_new(GTK_ORIENTATION_VERTICAL, p->start_menu ? 2 : 8);
+        gtk_widget_set_name(side, "layout-side");
         if (!horizontal) {
+                if (p->start_menu && g_str_equal(p->id, "win7")) {
+                        /* Windows 7: the picture over the right column, then the user's name. */
+                        GtkWidget *picture = user_picture(48);
+                        gtk_widget_set_halign(picture, GTK_ALIGN_CENTER);
+                        gtk_box_pack_start(GTK_BOX(side), picture, FALSE, FALSE, 8);
+                        add_place(self, side, g_get_real_name(), NULL, g_get_home_dir());
+                }
                 gtk_box_pack_start(GTK_BOX(side), self->categories_scroll, TRUE, TRUE, 0);
                 if (p->categories == GTK_POS_LEFT)
                         gtk_box_pack_start(GTK_BOX(self->body), side, FALSE, FALSE, 0);
         } else gtk_widget_destroy(side);
 
+        GtkWidget *left = self->body;
+        if (p->start_menu) {
+                /* The white left column: pinned apps, then "All Programs". */
+                left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+                gtk_widget_set_name(left, "layout-start-left");
+                gtk_box_pack_start(GTK_BOX(self->body), left, TRUE, TRUE, 0);
+        }
         self->apps_scroll = gtk_scrolled_window_new(NULL, NULL);
         gtk_widget_set_name(self->apps_scroll, "layout-applications");
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(self->apps_scroll), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
         gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(self->apps_scroll), p->raised ? GTK_SHADOW_IN : GTK_SHADOW_NONE);
-        gtk_box_pack_start(GTK_BOX(self->body), self->apps_scroll, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(left), self->apps_scroll, TRUE, TRUE, 0);
+        if (p->start_menu) {
+                GtkWidget *more = all_button_new(self);
+                gtk_widget_set_halign(more, GTK_ALIGN_END);
+                gtk_box_pack_start(GTK_BOX(left), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL), FALSE, FALSE, 0);
+                gtk_box_pack_start(GTK_BOX(left), more, FALSE, FALSE, 2);
+        }
         self->apps = gtk_flow_box_new();
         style = gtk_widget_get_style_context(self->apps);
         gtk_style_context_add_class(style, BRISK_STYLE_APPS_LIST);
@@ -646,34 +819,73 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         gtk_style_context_add_class(style, "content-view");
         gtk_container_add(GTK_CONTAINER(self->apps_scroll), self->apps);
         gtk_widget_set_valign(self->apps, GTK_ALIGN_START);
+        if (p->fullscreen) {
+                /* Launchpad and GNOME spread their columns over the screen. */
+                gtk_widget_set_halign(self->apps, GTK_ALIGN_FILL);
+                gtk_widget_set_margin_top(self->apps, 32);
+        }
         gtk_flow_box_set_min_children_per_line(GTK_FLOW_BOX(self->apps), 1);
+        self->icon_size = 72;
         gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(self->apps), p->columns);
         gtk_flow_box_set_homogeneous(GTK_FLOW_BOX(self->apps), TRUE);
-        gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(self->apps), p->raised ? 2 : 8);
-        gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(self->apps), p->columns == 1 ? 0 : 8);
+        gtk_flow_box_set_column_spacing(GTK_FLOW_BOX(self->apps), p->raised ? 2 : p->fullscreen ? 40 : 8);
+        gtk_flow_box_set_row_spacing(GTK_FLOW_BOX(self->apps), p->columns == 1 ? 0 : p->fullscreen ? 32 : 8);
         gtk_flow_box_set_selection_mode(GTK_FLOW_BOX(self->apps), GTK_SELECTION_SINGLE);
         gtk_flow_box_set_activate_on_single_click(GTK_FLOW_BOX(self->apps), TRUE);
         g_signal_connect_swapped(self->apps, "child-activated", G_CALLBACK(brisk_layout_window_activated), self);
         if (p->categories == GTK_POS_RIGHT)
                 gtk_box_pack_start(GTK_BOX(self->body), side, FALSE, FALSE, 0);
-        if (p->places) {
-                add_place(self, side, _("Home"), g_get_home_dir());
-                add_place(self, side, _("Documents"), g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS));
-                add_place(self, side, _("Pictures"), g_get_user_special_dir(G_USER_DIRECTORY_PICTURES));
+        if (p->places && g_str_equal(p->id, "winxp")) {
+                add_place(self, side, _("My Documents"), "folder-documents", g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS));
+                add_place(self, side, _("My Pictures"), "folder-pictures", g_get_user_special_dir(G_USER_DIRECTORY_PICTURES));
+                add_place(self, side, _("My Music"), "folder-music", g_get_user_special_dir(G_USER_DIRECTORY_MUSIC));
+                add_place_full(self, side, _("My Computer"), "computer", "computer:///", NULL);
+                gtk_box_pack_start(GTK_BOX(side), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL), FALSE, FALSE, 4);
+                add_place_full(self, side, _("Control Panel"), "preferences-system", NULL, "mate-control-center");
+        } else if (p->places) {
+                add_place(self, side, _("Documents"), "folder-documents", g_get_user_special_dir(G_USER_DIRECTORY_DOCUMENTS));
+                add_place(self, side, _("Pictures"), "folder-pictures", g_get_user_special_dir(G_USER_DIRECTORY_PICTURES));
+                add_place(self, side, _("Music"), "folder-music", g_get_user_special_dir(G_USER_DIRECTORY_MUSIC));
+                gtk_box_pack_start(GTK_BOX(side), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL), FALSE, FALSE, 4);
+                add_place_full(self, side, _("Computer"), "computer", "computer:///", NULL);
+                add_place_full(self, side, _("Control Panel"), "preferences-system", NULL, "mate-control-center");
         }
         if (p->categories == GTK_POS_BOTTOM)
                 gtk_box_pack_start(GTK_BOX(root), self->categories_scroll, FALSE, FALSE, 0);
-        if (p->search_bottom) gtk_box_pack_start(GTK_BOX(root), base->search, FALSE, FALSE, 0);
+        if (p->search_bottom && !p->start_menu) gtk_box_pack_start(GTK_BOX(root), base->search, FALSE, FALSE, 0);
 
         self->footer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
         gtk_widget_set_name(self->footer, "layout-session");
         gtk_box_pack_end(GTK_BOX(root), self->footer, FALSE, FALSE, 0);
-        GtkWidget *user = gtk_label_new(g_get_real_name());
-        gtk_label_set_ellipsize(GTK_LABEL(user), PANGO_ELLIPSIZE_END);
-        gtk_box_pack_start(GTK_BOX(self->footer), user, TRUE, TRUE, 0);
-        session_button(self, "system-shutdown-symbolic", _("Shut down"), G_CALLBACK(brisk_menu_window_shutdown));
-        session_button(self, "system-log-out-symbolic", _("Log out"), G_CALLBACK(brisk_menu_window_logout));
-        session_button(self, "system-lock-screen-symbolic", _("Lock screen"), G_CALLBACK(brisk_menu_window_lock));
+        if (p->start_menu) {
+                /* Search sits bottom-left; labelled session buttons bottom-right. */
+                gtk_entry_set_width_chars(GTK_ENTRY(base->search), 22);
+                gtk_box_pack_start(GTK_BOX(self->footer), base->search, FALSE, FALSE, 0);
+                if (g_str_equal(p->id, "winxp")) {
+                        session_button_in(self, self->footer, "system-shutdown", _("Turn Off Computer"), TRUE,
+                                          G_CALLBACK(brisk_menu_window_shutdown));
+                        session_button_in(self, self->footer, "system-log-out", _("Log Off"), TRUE,
+                                          G_CALLBACK(brisk_menu_window_logout));
+                } else {
+                        session_button_in(self, self->footer, "system-lock-screen-symbolic", _("Lock screen"), FALSE,
+                                          G_CALLBACK(brisk_menu_window_lock));
+                        session_button_in(self, self->footer, "system-shutdown-symbolic", _("Shut down"), TRUE,
+                                          G_CALLBACK(brisk_menu_window_shutdown));
+                }
+        } else {
+                GtkWidget *user = gtk_label_new(g_get_real_name());
+                gtk_label_set_ellipsize(GTK_LABEL(user), PANGO_ELLIPSIZE_END);
+                gtk_box_pack_start(GTK_BOX(self->footer), user, TRUE, TRUE, 0);
+                GtkWidget *box = p->rail ? self->rail : self->footer;
+                session_button_in(self, box, "system-shutdown-symbolic", _("Shut down"), FALSE,
+                                  G_CALLBACK(brisk_menu_window_shutdown));
+                session_button_in(self, box, "system-log-out-symbolic", _("Log out"), FALSE,
+                                  G_CALLBACK(brisk_menu_window_logout));
+                session_button_in(self, box, "system-lock-screen-symbolic", _("Lock screen"), FALSE,
+                                  G_CALLBACK(brisk_menu_window_lock));
+        }
+        /* Launchpad, GNOME's grid and Mint's menu have no session bar. */
+        if (!brisk_layout_has_footer(p)) gtk_widget_set_no_show_all(self->footer, TRUE);
         g_idle_add_full(G_PRIORITY_DEFAULT_IDLE, (GSourceFunc)brisk_menu_window_setup_session,
                         g_object_ref(self), g_object_unref);
         brisk_layout_window_set_filters_enabled(self, TRUE);

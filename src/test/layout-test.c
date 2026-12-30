@@ -67,7 +67,11 @@ static void geometry(BriskMenuWindow *base, GtkWidget *apps, GtkWidget *scroll,
 {
         GtkWidget *window = GTK_WIDGET(base);
         GdkRectangle search = rect(base->search, window), area = rect(scroll, window);
-        GdkRectangle cats = rect(categories, window);
+        gboolean has_categories = !G_TYPE_CHECK_INSTANCE_TYPE(base, BRISK_TYPE_LAYOUT_WINDOW) ||
+                brisk_layout_has_categories(BRISK_LAYOUT_WINDOW(base)->layout);
+        GdkRectangle cats = {0, 0, 0, 0};
+        if (has_categories) cats = rect(categories, window);
+        else g_assert_false(gtk_widget_get_mapped(categories));
         GList *rows = visible_rows(apps);
         g_assert_nonnull(rows);
         GdkRectangle first = rect(rows->data, window);
@@ -79,15 +83,18 @@ static void geometry(BriskMenuWindow *base, GtkWidget *apps, GtkWidget *scroll,
                 const BriskLayout *p = view->layout;
                 if (p->search_bottom) g_assert_cmpint(search.y, >=, area.y + area.height);
                 else g_assert_cmpint(search.y + search.height, <=, area.y);
-                switch (p->categories) {
+                if (has_categories) switch (p->categories) {
                 case GTK_POS_LEFT: g_assert_cmpint(cats.x + cats.width, <=, area.x); break;
                 case GTK_POS_RIGHT: g_assert_cmpint(cats.x, >=, area.x + area.width); break;
                 case GTK_POS_TOP: g_assert_cmpint(cats.y + cats.height, <=, area.y); break;
                 case GTK_POS_BOTTOM: g_assert_cmpint(cats.y, >=, area.y + area.height); break;
                 }
-                GdkRectangle footer = rect(view->footer, window);
-                g_assert_cmpint(footer.y, >=, area.y + area.height);
-                record(report, "session", footer);
+                if (brisk_layout_has_footer(p)) {
+                        GdkRectangle footer = rect(view->footer, window);
+                        g_assert_cmpint(footer.y, >=, area.y + area.height);
+                        record(report, "session", footer);
+                } else g_assert_false(gtk_widget_get_mapped(view->footer));
+                if (view->all_button) record(report, "all_apps", rect(view->all_button, window));
                 if (view->rail) {
                         GdkRectangle rail = rect(view->rail, window);
                         g_assert_cmpint(rail.x + rail.width, <=, cats.x);
@@ -115,7 +122,15 @@ static void geometry(BriskMenuWindow *base, GtkWidget *apps, GtkWidget *scroll,
         g_assert_cmpint(x, >=, monitor.x); g_assert_cmpint(y, >=, monitor.y);
         g_assert_cmpint(x + width, <=, monitor.x + monitor.width);
         g_assert_cmpint(y + height, <=, monitor.y + monitor.height);
-        if (G_TYPE_CHECK_INSTANCE_TYPE(base, BRISK_TYPE_LAYOUT_WINDOW) && BRISK_LAYOUT_WINDOW(base)->layout->centered) {
+        if (G_TYPE_CHECK_INSTANCE_TYPE(base, BRISK_TYPE_LAYOUT_WINDOW) && BRISK_LAYOUT_WINDOW(base)->layout->fullscreen) {
+                /* Launchpad and GNOME's grid cover the screen beside the panel. */
+                gint panel_w = base->position == GTK_POS_LEFT || base->position == GTK_POS_RIGHT ?
+                        gtk_widget_get_allocated_width(base->relative_to) : 0;
+                gint panel_h = base->position == GTK_POS_TOP || base->position == GTK_POS_BOTTOM ?
+                        gtk_widget_get_allocated_height(base->relative_to) : 0;
+                g_assert_cmpint(width, ==, monitor.width - panel_w);
+                g_assert_cmpint(height, ==, monitor.height - panel_h);
+        } else if (G_TYPE_CHECK_INSTANCE_TYPE(base, BRISK_TYPE_LAYOUT_WINDOW) && BRISK_LAYOUT_WINDOW(base)->layout->centered) {
                 gint left_panel = base->position == GTK_POS_LEFT ? gtk_widget_get_allocated_width(base->relative_to) : 0;
                 g_assert_cmpint(ABS((2*x + width) - (monitor.width + left_panel)), <=, 1);
         }

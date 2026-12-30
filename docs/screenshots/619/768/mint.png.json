@@ -1,0 +1,13 @@
+{
+"search": [12,12,596,25],
+"applications": [246,45,362,483],
+"categories": [82,45,152,483],
+"first_app": [246,45,362,30],
+"favorites_rail": [12,45,58,483],
+"first_favorite": [12,75,42,38],
+"window": [0,198,620,540],
+"scale": 1,
+"gtk_theme": "Spaced-Mint",
+"layout": "mint",
+"visible_apps": 12
+}

@@ -18,22 +18,38 @@ if [ -d /usr/share/glycin-loaders ]; then
     ln -s /usr/share/glycin-loaders "$XDG_DATA_HOME/glycin-loaders"
 fi
 ln -s /usr/share/mime "$XDG_DATA_HOME/mime"
-ln -s /usr/share/icons "$XDG_DATA_HOME/icons"
+# Icons as the desktop has them: the theme's own icon set (its index.theme
+# IconTheme, from the overlays) over the system's, so renders are compared
+# with the originals in real colour, not one placeholder icon (#619).
+mkdir "$XDG_DATA_HOME/icons"
+for dir in /usr/share/icons/* ${BRISK_OVERLAYS:+"$BRISK_OVERLAYS"/usr/share/icons/*}; do
+    [ -d "$dir" ] && ln -sfn "$dir" "$XDG_DATA_HOME/icons/${dir##*/}"
+done
 export GTK_THEME="${BRISK_RENDER_THEME:-Adwaita}"
+icons=Adwaita
+if [ -n "${BRISK_OVERLAYS:-}" ] && [ -f "$BRISK_OVERLAYS/usr/share/themes/$GTK_THEME/index.theme" ]; then
+    icons=$(sed -n 's/^IconTheme=//p' "$BRISK_OVERLAYS/usr/share/themes/$GTK_THEME/index.theme")
+fi
+mkdir -p "$XDG_CONFIG_HOME/gtk-3.0"
+printf '[Settings]\ngtk-icon-theme-name=%s\n' "${icons:-Adwaita}" > "$XDG_CONFIG_HOME/gtk-3.0/settings.ini"
 cat > "$XDG_CONFIG_HOME/user-dirs.dirs" <<DIRS
 XDG_DOCUMENTS_DIR="$fixture/Documents"
 XDG_PICTURES_DIR="$fixture/Pictures"
 DIRS
 mkdir "$fixture/Documents" "$fixture/Pictures"
 i=0
-for name in Calculator Calendar Camera Documents Files Firefox Mail Music Notes Settings Terminal Videos; do
+for entry in Calculator:accessories-calculator Calendar:office-calendar Camera:camera-photo \
+             Documents:x-office-document Files:system-file-manager Firefox:firefox \
+             Mail:internet-mail Music:audio-x-generic Notes:accessories-text-editor \
+             Settings:preferences-system Terminal:utilities-terminal Videos:video-x-generic; do
+    name=${entry%%:*} icon=${entry#*:}
     cat > "$XDG_DATA_HOME/applications/app$i.desktop" <<APP
 [Desktop Entry]
 Type=Application
 Name=$name
 GenericName=Fixture application
 Keywords=CAFÉTERIA;Straße;
-Icon=applications-utilities
+Icon=$icon
 Exec=/usr/bin/touch $BRISK_LAUNCH_MARKER
 Categories=Utility;Settings;System;
 Actions=Example;

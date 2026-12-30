@@ -39,7 +39,10 @@ def main():
     themes = json.loads((overlays / "usr/share/spaced-themes/themes.json").read_text())["themes"]
     assert {t["id"] for t in themes} == set(LAYOUTS), "Update layout mapping for changed theme catalog"
     reports = []
-    for scale, screen, directory in [(1, "1920x1080x24", output), (2, "3840x2160x24", output / "4k")]:
+    # The originals at the resolutions people run them at: a 1366x768 laptop,
+    # 1080p, 1440p, and 4K at 2x (spaced#619: accurate at every resolution).
+    for scale, screen, directory in [(1, "1920x1080x24", output), (2, "3840x2160x24", output / "4k"),
+                                     (1, "1366x768x24", output / "768"), (1, "2560x1440x24", output / "1440")]:
         directory.mkdir(parents=True, exist_ok=True)
         for theme in themes:
             theme_id = theme["id"]
