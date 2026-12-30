@@ -42,9 +42,23 @@ static void check_filters(void)
         BriskBackend *backend = brisk_favourites_backend_new();
         BriskFavouritesBackend *favs = BRISK_FAVOURITES_BACKEND(backend);
         BriskSection *pinned = brisk_favourites_section_new(favs);
-        const gchar *ids[] = { "example.desktop", NULL };
+        const gchar *ids[] = { "pro.desktop", "example.desktop", NULL };
+        BriskItem *example = g_ptr_array_index(items, 0);
+        GDesktopAppInfo *info = g_desktop_app_info_new("pro.desktop");
+        BriskItem *pro = NULL;
+
+        g_assert_nonnull(info);
+        pro = brisk_apps_item_new(info, "Other.mate-directory");
+        g_object_unref(info);
 
         g_settings_set_strv(favs->settings, "favourites", ids);
+        /* Pin order overrides alphabetical order, even for adjacent entries. */
+        window.active_section = pinned;
+        g_assert_cmpint(brisk_menu_window_sort(&window, pro, example), <, 0);
+        g_assert_cmpint(brisk_menu_window_sort(&window, example, pro), >, 0);
+        g_assert_cmpint(brisk_menu_window_sort(&window, pro, pro), ==, 0);
+        g_object_unref(pro);
+
         window.item_store = g_hash_table_new(g_str_hash, g_str_equal);
         for (guint i = 0; i < items->len; i++) {
                 BriskItem *item = g_ptr_array_index(items, i);

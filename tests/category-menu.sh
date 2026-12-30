@@ -20,6 +20,13 @@ Keywords=CAFÉTERIA;Straße;
 Exec=/bin/true
 Categories=Game;Settings;System;
 APP
+# A second launcher for ordering checks, outside the two fixture categories.
+cat >"$XDG_DATA_HOME/applications/pro.desktop" <<'APP'
+[Desktop Entry]
+Type=Application
+Name=ExamplePro
+Exec=/bin/true
+APP
 cat >"$XDG_CONFIG_HOME/menus/mate-applications.menu" <<'MENU'
 <Menu><Name>Applications</Name><DefaultAppDirs/>
 <Menu><Name>Games</Name><Include><Category>Game</Category></Include></Menu>

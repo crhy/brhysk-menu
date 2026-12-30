@@ -63,13 +63,15 @@ __brisk_pure__ gint brisk_menu_window_sort(BriskMenuWindow *self, BriskItem *ite
                 goto basic_sort;
         }
 
-        sc1 = brisk_section_get_sort_order(self->active_section, itemB);
-        sc2 = brisk_section_get_sort_order(self->active_section, itemA);
+        sc1 = brisk_section_get_sort_order(self->active_section, itemA);
+        sc2 = brisk_section_get_sort_order(self->active_section, itemB);
 
-        /* Negative score means the section doesn't support custom ordering */
+        /* Lower positions come first. Keep unranked items after pinned ones. */
+        if (sc1 >= 0 && sc2 >= 0) {
+                return (sc1 > sc2) - (sc1 < sc2);
+        }
         if (sc1 >= 0 || sc2 >= 0) {
-                /* Sort based on the sections understanding */
-                return (sc1 > sc2) - (sc1 - sc2);
+                return sc1 >= 0 ? -1 : 1;
         }
 
 basic_sort:
