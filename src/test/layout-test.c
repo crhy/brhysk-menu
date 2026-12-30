@@ -258,7 +258,7 @@ int main(int argc, char **argv)
         if (!g_str_equal(layout, "default")) {
                 /* A new account has no favourites: the menu opens on every app,
                  * never on an empty Pinned list (1.27 live system). */
-                const gchar *none[] = {NULL};
+                const gchar *none[] = {"", NULL};  /* the schema default */
                 g_settings_set_strv(settings, "favourites", none);
                 gtk_widget_hide(window); pump(50);
                 g_assert_cmpstr(brisk_section_get_id(base->active_section), ==, "all-items:main");

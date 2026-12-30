@@ -66,7 +66,9 @@ static void select_initial_section(BriskMenuWindow *base)
         /* A new account has no favourites yet: open on every app rather than
          * an empty Pinned list (seen on the 1.27 live system). */
         gchar **pins = g_settings_get_strv(base->settings, "favourites");
-        gboolean no_pins = !pins || !pins[0];
+        gboolean no_pins = TRUE;  /* MATE's default is [''], an empty entry */
+        for (guint i = 0; pins && pins[i]; i++)
+                if (*pins[i]) no_pins = FALSE;
         g_strfreev(pins);
         if (no_pins || g_str_equal(id, "macos") || g_str_equal(id, "ubuntu") || g_str_equal(id, "android")) {
                 GtkWidget *all = g_hash_table_lookup(base->item_store, "all-items:main");
