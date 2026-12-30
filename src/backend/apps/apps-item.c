@@ -229,6 +229,7 @@ __brisk_pure__ static gboolean brisk_apps_item_matches_search(BriskItem *item, g
 
         const gchar *fields[] = {
                 g_app_info_get_display_name(G_APP_INFO(self->info)),
+                g_desktop_app_info_get_generic_name(self->info),
                 g_app_info_get_description(G_APP_INFO(self->info)),
                 g_app_info_get_name(G_APP_INFO(self->info)),
                 g_app_info_get_executable(G_APP_INFO(self->info)),

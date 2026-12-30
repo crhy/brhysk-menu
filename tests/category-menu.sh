@@ -15,6 +15,7 @@ cat >"$XDG_DATA_HOME/applications/example.desktop" <<'APP'
 [Desktop Entry]
 Type=Application
 Name=Example
+GenericName=Image Editor
 Exec=/bin/true
 Categories=Game;Settings;System;
 APP
