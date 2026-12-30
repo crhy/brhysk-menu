@@ -18,6 +18,16 @@ LAYOUTS = {
 }
 
 
+def item_contrast(png, rect, scale):
+    """The gap between the darkest and lightest tenth of the item's pixels."""
+    from PIL import Image
+    x, y, w, h = (int(v * scale) for v in rect)
+    with Image.open(png) as image:
+        values = sorted(image.convert("L").crop((x, y, x + w, y + h)).getdata())
+    tenth = max(1, len(values) // 10)
+    return sum(values[-tenth:]) // tenth - sum(values[:tenth]) // tenth
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--overlays", type=Path, required=True)
@@ -58,6 +68,10 @@ def main():
             assert header[:8] == b"\x89PNG\r\n\x1a\n"
             pixels = struct.unpack(">II", header[16:24])
             assert pixels == tuple(size * scale for size in report["window"][2:]), (pixels, report)
+            # The first app must really be drawn: size checks alone passed menus
+            # whose names and icons were white on white (Claude's review, #619).
+            spread = item_contrast(png, report["first_app"], scale)
+            assert spread >= 40, f"{theme_id} scale {scale}: first app is not visible (contrast {spread})"
             reports.append(dict(theme_id=theme_id, gtk_theme=theme["gtk_theme"], layout=LAYOUTS[theme_id],
                                 scale=scale, panel_position=theme["panel_position"], panel_size=theme["panel_size"],
                                 pixels=pixels, css_sha256=hashlib.sha256(css.read_bytes()).hexdigest(),

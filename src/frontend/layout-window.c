@@ -100,7 +100,10 @@ static void brisk_layout_window_add_item(BriskMenuWindow *self, BriskItem *item,
         } else {
                 button = brisk_dash_entry_button_new(self->launcher, item);
                 gtk_label_set_max_width_chars(GTK_LABEL(BRISK_DASH_ENTRY_BUTTON(button)->label), 12);
-                gtk_image_set_pixel_size(GTK_IMAGE(BRISK_DASH_ENTRY_BUTTON(button)->image), 48);
+                /* Launchpad and Ubuntu's app grid show large icons. */
+                const gchar *id = view->layout->id;
+                gint size = g_str_equal(id, "macos") || g_str_equal(id, "ubuntu") ? 72 : 48;
+                gtk_image_set_pixel_size(GTK_IMAGE(BRISK_DASH_ENTRY_BUTTON(button)->image), size);
         }
         if (view->layout->raised) {
                 gtk_style_context_remove_class(gtk_widget_get_style_context(GTK_WIDGET(button)), "flat");

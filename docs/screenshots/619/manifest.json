@@ -100,7 +100,7 @@
       560,
       600
     ],
-    "css_sha256": "f009d557e8a783471b460b9570beaae0bfa49c5a565c117f9430b3849c68690a",
+    "css_sha256": "458421cfbc5aec2165d5934a245e9d93e4bb4f6b746f631902c2d986bd383f2f",
     "geometry": "win7.png.json",
     "checks": "passed"
   },
@@ -130,7 +130,7 @@
       960,
       680
     ],
-    "css_sha256": "f8a8ed47b557b9c6dcca053472b7836dde768817fcc5f065528565bacf50d9cf",
+    "css_sha256": "058b2e0bdcc1693cef92356f2a165ee3982bb4f3320a00ea8294065feba10ee3",
     "geometry": "ubuntu.png.json",
     "checks": "passed"
   },
@@ -355,7 +355,7 @@
       1120,
       1200
     ],
-    "css_sha256": "f009d557e8a783471b460b9570beaae0bfa49c5a565c117f9430b3849c68690a",
+    "css_sha256": "458421cfbc5aec2165d5934a245e9d93e4bb4f6b746f631902c2d986bd383f2f",
     "geometry": "4k/win7.png.json",
     "checks": "passed"
   },
@@ -385,7 +385,7 @@
       1920,
       1360
     ],
-    "css_sha256": "f8a8ed47b557b9c6dcca053472b7836dde768817fcc5f065528565bacf50d9cf",
+    "css_sha256": "058b2e0bdcc1693cef92356f2a165ee3982bb4f3320a00ea8294065feba10ee3",
     "geometry": "4k/ubuntu.png.json",
     "checks": "passed"
   },
