@@ -624,6 +624,9 @@ static void sync_all_button(BriskLayoutWindow *self)
         gboolean all = showing_all(BRISK_MENU_WINDOW(self));
         const gchar *more = self->layout->heading ? _("All apps") : _("All Programs");
         gtk_button_set_label(GTK_BUTTON(self->all_button), all ? _("Back") : more);
+        /* Windows 11 titles the full list "All apps" and the pins "Pinned". */
+        if (self->heading)
+                gtk_label_set_text(GTK_LABEL(self->heading), all ? _("All apps") : _(self->layout->heading));
         gtk_image_set_from_icon_name(GTK_IMAGE(gtk_button_get_image(GTK_BUTTON(self->all_button))),
                 all ? "go-previous-symbolic" : "go-next-symbolic", GTK_ICON_SIZE_BUTTON);
 }
@@ -771,6 +774,7 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                 GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
                 gtk_widget_set_name(row, "layout-heading");
                 GtkWidget *title = gtk_label_new(_(p->heading));
+                self->heading = title;
                 gtk_style_context_add_class(gtk_widget_get_style_context(title), "heading");
                 gtk_box_pack_start(GTK_BOX(row), title, FALSE, FALSE, 0);
                 gtk_box_pack_end(GTK_BOX(row), all_button_new(self), FALSE, FALSE, 0);

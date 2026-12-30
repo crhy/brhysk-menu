@@ -214,6 +214,12 @@ test('categories', under_xvfb,
 
 layout_test = executable('layout-test', 'layout-test.c',
                         dependencies: [link_libfrontend, link_libresources])
+layout_switch_test = executable('layout-switch-test', 'layout-switch-test.c',
+                        dependencies: [link_libfrontend, link_libresources])
+test('layout-switch', under_xvfb,
+     args: ['--dbus', '--', meson.project_source_root() / 'tests/layout-menu.sh', layout_switch_test],
+     env: dark_theme_env, timeout: 60)
+
 foreach layout : ['default', 'win311', 'winxp', 'win7', 'win11', 'macos', 'ubuntu', 'mint', 'android', 'geoworks']
     test('layout-' + layout, under_xvfb,
          args: ['--dbus', '--', meson.project_source_root() / 'tests/layout-menu.sh', layout_test, layout],

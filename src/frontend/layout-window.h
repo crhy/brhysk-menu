@@ -32,7 +32,7 @@ typedef struct {
         BriskMenuWindow parent;
         const BriskLayout *layout;
         GtkWidget *apps, *apps_scroll, *categories_scroll;
-        GtkWidget *body, *footer, *rail, *rail_apps, *all_button;
+        GtkWidget *body, *footer, *rail, *rail_apps, *all_button, *heading;
         guint rail_refresh_id;
         gint icon_size;
 } BriskLayoutWindow;
