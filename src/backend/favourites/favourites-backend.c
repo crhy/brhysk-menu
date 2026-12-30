@@ -133,13 +133,13 @@ static void brisk_favourites_backend_changed(GSettings *settings, const gchar *k
         autofree(gstrv) *favs = g_settings_get_strv(settings, key);
         g_hash_table_remove_all(self->favourites);
 
-        if (!favs) {
-                return;
-        }
-
-        for (guint i = 0; i < g_strv_length(favs); i++) {
+        for (guint i = 0; favs && favs[i]; i++) {
                 g_hash_table_insert(self->favourites, g_strdup(favs[i]), GUINT_TO_POINTER(i));
         }
+
+        /* Refresh after rebuilding the index, regardless of which menu or
+         * settings editor changed it. Both frontends also re-sort here. */
+        brisk_backend_invalidate_filter(BRISK_BACKEND(self));
 }
 
 /**
@@ -262,8 +262,6 @@ static void brisk_favourites_backend_unpin_item(__brisk_unused__ GSimpleAction *
         }
 
         g_settings_set_strv(self->settings, "favourites", (const gchar **)array->data);
-
-        brisk_backend_invalidate_filter(BRISK_BACKEND(self));
 }
 
 /**

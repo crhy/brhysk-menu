@@ -35,13 +35,22 @@ static void check_view(BriskMenuWindow *window, GtkWidget **buttons, BriskSectio
         g_assert_cmpuint(count, ==, expected);
 }
 
+static void count_refresh(__brisk_unused__ BriskBackend *backend, guint *count)
+{
+        (*count)++;
+}
+
 static void check_independent_menus(BriskFavouritesBackend *first, BriskItem *example,
                                     BriskItem *pro)
 {
         BriskFavouritesBackend *second = BRISK_FAVOURITES_BACKEND(brisk_favourites_backend_new());
         const gchar *empty[] = { NULL };
+        const gchar *external[] = { "pro.desktop", NULL };
+        guint refreshes = 0;
+        gulong handler;
 
         g_settings_set_strv(first->settings, "favourites", empty);
+        handler = g_signal_connect(first, "invalidate-filter", G_CALLBACK(count_refresh), &refreshes);
         first->active_item = example;
         second->active_item = pro;
         g_action_activate(G_ACTION(first->action_add), NULL);
@@ -49,11 +58,19 @@ static void check_independent_menus(BriskFavouritesBackend *first, BriskItem *ex
         g_assert_true(brisk_favourites_backend_is_pinned(second, example));
         g_assert_false(brisk_favourites_backend_is_pinned(second, pro));
         g_assert_true(second->active_item == pro);
+        g_assert_cmpuint(refreshes, ==, 1);
 
         first->active_item = example;
         g_action_activate(G_ACTION(first->action_remove), NULL);
         g_assert_false(brisk_favourites_backend_is_pinned(first, example));
         g_assert_false(brisk_favourites_backend_is_pinned(second, example));
+        g_assert_cmpuint(refreshes, ==, 2);
+
+        /* A settings change from another menu must refresh the first one. */
+        g_settings_set_strv(second->settings, "favourites", external);
+        g_assert_cmpuint(refreshes, ==, 3);
+        g_assert_true(brisk_favourites_backend_is_pinned(first, pro));
+        g_signal_handler_disconnect(first, handler);
         g_object_unref(second);
 }
 
