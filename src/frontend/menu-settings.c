@@ -23,8 +23,6 @@ static void brisk_menu_window_apply_dark_theme(__brisk_unused__ GSettings *setti
                                               __brisk_unused__ const gchar *key,
                                               __brisk_unused__ gpointer v);
 
-extern BriskMenuWindow * BriskMenuWindowInstance;
-
 /**
  * brisk_menu_dark_theme_is_dark:
  *
@@ -97,9 +95,9 @@ void brisk_menu_window_pump_settings(BriskMenuWindow *self)
 }
 
 static void brisk_menu_window_settings_changed(GSettings *settings, const gchar *key,
-                                              __brisk_unused__ gpointer v)
+                                              gpointer v)
 {
-        BriskMenuWindow *self = BriskMenuWindowInstance;
+        BriskMenuWindow *self = v;
         autofree(gchar) *value = NULL;
 
         if (g_str_equal(key, "search-position")) {

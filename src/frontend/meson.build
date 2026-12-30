@@ -1,6 +1,7 @@
 libfrontend_sources = [
     'entry-button.c',
     'launcher.c',
+    'layout-window.c',
     'menu-context.c',
     'menu-grabs.c',
     'menu-keyboard.c',

@@ -18,6 +18,7 @@ BRISK_BEGIN_PEDANTIC
 #include "applet.h"
 #include "frontend/classic/classic-window.h"
 #include "frontend/dash/dash-window.h"
+#include "frontend/layout-window.h"
 #include "lib/authors.h"
 #include "lib/styles.h"
 #include <gio/gdesktopappinfo.h>
@@ -116,6 +117,11 @@ void brisk_menu_applet_init_settings(BriskMenuApplet *self)
 
         g_signal_connect(self->settings,
                          "changed::window-type",
+                         G_CALLBACK(brisk_menu_applet_settings_changed),
+                         self);
+
+        g_signal_connect(self->settings,
+                         "changed::layout",
                          G_CALLBACK(brisk_menu_applet_settings_changed),
                          self);
 
@@ -228,7 +234,10 @@ static void brisk_menu_applet_create_window(BriskMenuApplet *self)
 
         /* Construct our menu */
         WindowType window_type = g_settings_get_enum(self->settings, "window-type");
-        switch (window_type) {
+        autofree(gchar) *layout = g_settings_get_string(self->settings, "layout");
+        if (!g_str_equal(layout, "default")) {
+                menu = GTK_WIDGET(brisk_layout_window_new(GTK_WIDGET(self)));
+        } else switch (window_type) {
         case WINDOW_TYPE_DASH:
                 menu = GTK_WIDGET(brisk_dash_window_new(GTK_WIDGET(self)));
                 break;
@@ -333,10 +342,15 @@ static void brisk_menu_applet_settings_changed(GSettings *settings, const gchar 
                                                      "start-here-symbolic", GTK_ICON_SIZE_MENU);
                 }
                 g_free(value);
-        } else if (g_str_equal(key, "window-type")) {
+        } else if (g_str_equal(key, "window-type") || g_str_equal(key, "layout")) {
+                gboolean was_visible = g_str_equal(key, "layout") && gtk_widget_get_visible(self->menu);
                 gtk_widget_hide(self->menu);
                 g_clear_pointer(&self->menu, gtk_widget_destroy);
                 brisk_menu_applet_create_window(self);
+                if (was_visible) {
+                        brisk_menu_window_update_screen_position(BRISK_MENU_WINDOW(self->menu));
+                        gtk_widget_show(self->menu);
+                }
         } else if (g_str_equal(key, "icon-name")) {
                 brisk_menu_applet_update_icon(self);
         } else if (g_str_equal(key, "icon-symbolic")) {

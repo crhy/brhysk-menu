@@ -1,0 +1,12 @@
+{
+"search": [12,500,556,38],
+"applications": [12,45,400,447],
+"categories": [424,45,144,303],
+"first_app": [12,45,400,30],
+"session": [12,546,556,22],
+"window": [0,470,580,580],
+"scale": 2,
+"gtk_theme": "Spaced-WinXP",
+"layout": "winxp",
+"visible_apps": 12
+}

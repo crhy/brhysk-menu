@@ -42,6 +42,7 @@ Features
  - Drag & drop support for launchers
  - Sidebar launcher support
  - GTK3 + CSS styling options
+ - Optional per-theme menu layouts; see the [Spaced layout integration guide](docs/spaced-integration-619.md)
  - Fully correct `X11` WM integration (grab policy and window types)
  - Change the button icon with a right click (and put the default back)
  - More than one menu on the same panel

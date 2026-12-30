@@ -1,0 +1,12 @@
+{
+"search": [12,12,736,25],
+"applications": [12,92,736,526],
+"categories": [12,45,736,39],
+"first_app": [12,92,116,78],
+"session": [12,626,736,22],
+"window": [580,390,760,660],
+"scale": 1,
+"gtk_theme": "Spaced-Win11-Light",
+"layout": "win11",
+"visible_apps": 12
+}

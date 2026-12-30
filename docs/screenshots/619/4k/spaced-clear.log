@@ -1,0 +1,12 @@
+** Message: 03:00:39.007: Not adding missing matecc.desktop to BriskMenu
+{
+"search": [0,0,411,31],
+"applications": [146,33,265,477],
+"categories": [0,33,144,445],
+"first_app": [147,34,263,36],
+"window": [0,540,411,510],
+"scale": 2,
+"gtk_theme": "Spaced-Clear",
+"layout": "classic",
+"visible_apps": 12
+}

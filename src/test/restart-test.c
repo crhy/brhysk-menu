@@ -15,6 +15,7 @@
 
 BRISK_BEGIN_PEDANTIC
 #include "../mate-applet/applet.h"
+#include "../frontend/menu-private.h"
 #include "brisk-resources.h"
 #include <gio/gio.h>
 #include <gtk/gtk.h>
@@ -22,7 +23,6 @@ BRISK_BEGIN_PEDANTIC
 #include <unistd.h>
 BRISK_END_PEDANTIC
 
-DEF_AUTOFREE(gchar, g_free)
 DEF_AUTOFREE(GDBusConnection, g_object_unref)
 
 extern guint brisk_menu_applet_monitors_fired;
@@ -97,6 +97,7 @@ int main(int argc, char **argv)
         GdkScreen *screen = NULL;
         autofree(GDBusConnection) *connection = NULL;
 
+        g_setenv("GSETTINGS_BACKEND", "memory", TRUE);
         gtk_init(&argc, &argv);
         /* The applet's classic window loads its CSS from the menu's
          * GResource; register it or the import fails. */
@@ -119,6 +120,43 @@ int main(int argc, char **argv)
                 fprintf(stderr, "FAIL: first applet has no menu after startup\n");
                 return 1;
         }
+
+        /* The theme switcher's one setting replaces the view immediately.
+         * Named layouts override window-type without rewriting its value. */
+        const gchar *layouts[] = {"win311", "winxp", "win7", "win11", "macos",
+                                  "ubuntu", "mint", "android", "geoworks"};
+        for (guint i = 0; i < G_N_ELEMENTS(layouts); i++) {
+                g_settings_set_string(first->settings, "layout", layouts[i]);
+                pump(60);
+                g_assert_cmpstr(brisk_menu_window_get_id(BRISK_MENU_WINDOW(first->menu)), ==, layouts[i]);
+                g_assert_false(gtk_widget_get_visible(first->menu));
+        }
+        g_settings_set_string(first->settings, "window-type", "dash");
+        pump(60);
+        g_assert_cmpstr(brisk_menu_window_get_id(BRISK_MENU_WINDOW(first->menu)), ==, "geoworks");
+        g_settings_set_string(first->settings, "layout", "default");
+        pump(60);
+        g_assert_cmpstr(brisk_menu_window_get_id(BRISK_MENU_WINDOW(first->menu)), ==, "dash");
+        g_settings_set_string(first->settings, "window-type", "classic");
+        pump(60);
+        g_assert_cmpstr(brisk_menu_window_get_id(BRISK_MENU_WINDOW(first->menu)), ==, "classic");
+
+        /* Also replace an open popup, without leaving the toggle or keyboard
+         * grab attached to the destroyed view. */
+        gtk_widget_show_all(gtk_widget_get_toplevel(GTK_WIDGET(first)));
+        pump(60);
+        gtk_widget_show(first->menu);
+        pump(60);
+        for (guint i = 0; i < G_N_ELEMENTS(layouts); i++) {
+                g_settings_set_string(first->settings, "layout", layouts[i]);
+                pump(60);
+                g_assert_cmpstr(brisk_menu_window_get_id(BRISK_MENU_WINDOW(first->menu)), ==, layouts[i]);
+                g_assert_true(gtk_widget_get_visible(first->menu));
+                g_assert_true(gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(first->toggle)));
+        }
+        gtk_widget_hide(first->menu);
+        g_settings_set_string(first->settings, "layout", "default");
+        pump(60);
 
         /* Panel restart: the first applet is destroyed, its menu torn down. */
         gtk_widget_destroy(GTK_WIDGET(first));

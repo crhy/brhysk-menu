@@ -1,0 +1,12 @@
+{
+"search": [12,12,876,25],
+"applications": [12,45,876,506],
+"categories": [12,559,876,39],
+"first_app": [12,45,140,78],
+"session": [12,606,876,22],
+"window": [510,235,900,640],
+"scale": 1,
+"gtk_theme": "Spaced-MacOS",
+"layout": "macos",
+"visible_apps": 12
+}

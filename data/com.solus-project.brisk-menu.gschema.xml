@@ -11,6 +11,23 @@
       <value nick="automatic" value="4" />
   </enum>
   <schema path="/com/solus-project/brisk-menu/" id="com.solus-project.brisk-menu">
+    <key type="s" name="layout">
+      <choices>
+        <choice value="default" />
+        <choice value="win311" />
+        <choice value="winxp" />
+        <choice value="win7" />
+        <choice value="win11" />
+        <choice value="macos" />
+        <choice value="ubuntu" />
+        <choice value="mint" />
+        <choice value="android" />
+        <choice value="geoworks" />
+      </choices>
+      <default>'default'</default>
+      <summary>Application menu layout</summary>
+      <description>Arrangement of the menu. Default preserves the existing window-type and search-position settings. Named layouts choose their own arrangement and search position; colors come from the GTK theme.</description>
+    </key>
     <key type="as" name="pinned-shortcuts">
       <default>['matecc.desktop']</default>
       <summary>Pinned Shortcuts</summary>

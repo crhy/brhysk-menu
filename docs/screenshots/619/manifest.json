@@ -1,0 +1,512 @@
+[
+  {
+    "theme_id": "spaced-clear",
+    "gtk_theme": "Spaced-Clear",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "26348783d03db2fff59b6597b5d4af48d8000cd91955cf9b39b100d38fee300a",
+    "geometry": "spaced-clear.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "linux-dark",
+    "gtk_theme": "Spaced-Linux-Dark",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "9280578b9ed50444f0d5a6ce0758e48c47a61d807f02289c6bdd0112557e8241",
+    "geometry": "linux-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "linux-light",
+    "gtk_theme": "Spaced-Linux-Light",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "51385d279f1cf700a33104e003b2df8fa7a25f2d781b481e937d9e34fbf8a97b",
+    "geometry": "linux-light.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "macos",
+    "gtk_theme": "Spaced-MacOS",
+    "layout": "macos",
+    "scale": 1,
+    "panel_position": "top",
+    "panel_size": 30,
+    "pixels": [
+      900,
+      640
+    ],
+    "css_sha256": "41cf31c1842d56692f58c8452e308b0f327ef8c266f4b274df535e394943c646",
+    "geometry": "macos.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win311",
+    "gtk_theme": "Spaced-Win311",
+    "layout": "win311",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      640,
+      460
+    ],
+    "css_sha256": "07b8f6caef854272b8d58744ab5a40aaa20b05ecae0325ce934cc2ab8e71b6fc",
+    "geometry": "win311.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "winxp",
+    "gtk_theme": "Spaced-WinXP",
+    "layout": "winxp",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      580,
+      580
+    ],
+    "css_sha256": "bbe34771b7bb2e39ea64d327ebcc3529417516f286ab7a5cc18c958fbfc099a2",
+    "geometry": "winxp.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win7",
+    "gtk_theme": "Spaced-Win7",
+    "layout": "win7",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 40,
+    "pixels": [
+      560,
+      600
+    ],
+    "css_sha256": "f009d557e8a783471b460b9570beaae0bfa49c5a565c117f9430b3849c68690a",
+    "geometry": "win7.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win7-aero-dark",
+    "gtk_theme": "Spaced-Win7Aero-Dark",
+    "layout": "win7",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 40,
+    "pixels": [
+      560,
+      600
+    ],
+    "css_sha256": "a7f2e968776e58a934a377b3a4fad2c36c21531ad59c6c77f23e2bfeaaca95a6",
+    "geometry": "win7-aero-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "ubuntu",
+    "gtk_theme": "Spaced-Ubuntu",
+    "layout": "ubuntu",
+    "scale": 1,
+    "panel_position": "left",
+    "panel_size": 72,
+    "pixels": [
+      960,
+      680
+    ],
+    "css_sha256": "f8a8ed47b557b9c6dcca053472b7836dde768817fcc5f065528565bacf50d9cf",
+    "geometry": "ubuntu.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "mint",
+    "gtk_theme": "Spaced-Mint",
+    "layout": "mint",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      740,
+      560
+    ],
+    "css_sha256": "54d49111561d42ab7fa3b4cdae53427ece3c3499970501c05908e8bf9fc76937",
+    "geometry": "mint.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win11-light",
+    "gtk_theme": "Spaced-Win11-Light",
+    "layout": "win11",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      760,
+      660
+    ],
+    "css_sha256": "b363988b2efa7b7b5583ceab846a8216e5135c4414d622ed43926e5a7bf6908c",
+    "geometry": "win11-light.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win11-dark",
+    "gtk_theme": "Spaced-Win11-Dark",
+    "layout": "win11",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      760,
+      660
+    ],
+    "css_sha256": "3cd62496f2f26533b6f1e437c432e376981ca4bdd809f422ce4199610f417bae",
+    "geometry": "win11-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "geoworks",
+    "gtk_theme": "Spaced-Geoworks",
+    "layout": "geoworks",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      460,
+      520
+    ],
+    "css_sha256": "cdcb4aa798ba81948dae31053fc62cb0934801610d45c56548572c7b65e4329f",
+    "geometry": "geoworks.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "android",
+    "gtk_theme": "Spaced-Android",
+    "layout": "android",
+    "scale": 1,
+    "panel_position": "top",
+    "panel_size": 30,
+    "pixels": [
+      480,
+      700
+    ],
+    "css_sha256": "06b22288b4c80000a73aefc5bc15b2aef694755e580e377f784b77c34aed1051",
+    "geometry": "android.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "hyprland",
+    "gtk_theme": "Spaced-Hyprland",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "top",
+    "panel_size": 26,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "a96f42e1c1d1c6386e608151095c60f9c01ef873ebfe0f2b78c59decd116ef6e",
+    "geometry": "hyprland.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "hyprspaced",
+    "gtk_theme": "Spaced-HyprSpaced",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "7d7f5c7936975fb779784867060bb38b7f674147a2591e6d2b951e9d4189b431",
+    "geometry": "hyprspaced.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "based-spaced",
+    "gtk_theme": "Spaced-Based",
+    "layout": "default",
+    "scale": 1,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      411,
+      510
+    ],
+    "css_sha256": "0b943bdd8020ee799afac2fc6447a34f6f4f075f8d6a8e4b9a8e701152464d9d",
+    "geometry": "based-spaced.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "spaced-clear",
+    "gtk_theme": "Spaced-Clear",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "26348783d03db2fff59b6597b5d4af48d8000cd91955cf9b39b100d38fee300a",
+    "geometry": "4k/spaced-clear.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "linux-dark",
+    "gtk_theme": "Spaced-Linux-Dark",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "9280578b9ed50444f0d5a6ce0758e48c47a61d807f02289c6bdd0112557e8241",
+    "geometry": "4k/linux-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "linux-light",
+    "gtk_theme": "Spaced-Linux-Light",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "51385d279f1cf700a33104e003b2df8fa7a25f2d781b481e937d9e34fbf8a97b",
+    "geometry": "4k/linux-light.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "macos",
+    "gtk_theme": "Spaced-MacOS",
+    "layout": "macos",
+    "scale": 2,
+    "panel_position": "top",
+    "panel_size": 30,
+    "pixels": [
+      1800,
+      1280
+    ],
+    "css_sha256": "41cf31c1842d56692f58c8452e308b0f327ef8c266f4b274df535e394943c646",
+    "geometry": "4k/macos.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win311",
+    "gtk_theme": "Spaced-Win311",
+    "layout": "win311",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      1280,
+      920
+    ],
+    "css_sha256": "07b8f6caef854272b8d58744ab5a40aaa20b05ecae0325ce934cc2ab8e71b6fc",
+    "geometry": "4k/win311.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "winxp",
+    "gtk_theme": "Spaced-WinXP",
+    "layout": "winxp",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      1160,
+      1160
+    ],
+    "css_sha256": "bbe34771b7bb2e39ea64d327ebcc3529417516f286ab7a5cc18c958fbfc099a2",
+    "geometry": "4k/winxp.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win7",
+    "gtk_theme": "Spaced-Win7",
+    "layout": "win7",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 40,
+    "pixels": [
+      1120,
+      1200
+    ],
+    "css_sha256": "f009d557e8a783471b460b9570beaae0bfa49c5a565c117f9430b3849c68690a",
+    "geometry": "4k/win7.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win7-aero-dark",
+    "gtk_theme": "Spaced-Win7Aero-Dark",
+    "layout": "win7",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 40,
+    "pixels": [
+      1120,
+      1200
+    ],
+    "css_sha256": "a7f2e968776e58a934a377b3a4fad2c36c21531ad59c6c77f23e2bfeaaca95a6",
+    "geometry": "4k/win7-aero-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "ubuntu",
+    "gtk_theme": "Spaced-Ubuntu",
+    "layout": "ubuntu",
+    "scale": 2,
+    "panel_position": "left",
+    "panel_size": 72,
+    "pixels": [
+      1920,
+      1360
+    ],
+    "css_sha256": "f8a8ed47b557b9c6dcca053472b7836dde768817fcc5f065528565bacf50d9cf",
+    "geometry": "4k/ubuntu.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "mint",
+    "gtk_theme": "Spaced-Mint",
+    "layout": "mint",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      1480,
+      1120
+    ],
+    "css_sha256": "54d49111561d42ab7fa3b4cdae53427ece3c3499970501c05908e8bf9fc76937",
+    "geometry": "4k/mint.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win11-light",
+    "gtk_theme": "Spaced-Win11-Light",
+    "layout": "win11",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      1520,
+      1320
+    ],
+    "css_sha256": "b363988b2efa7b7b5583ceab846a8216e5135c4414d622ed43926e5a7bf6908c",
+    "geometry": "4k/win11-light.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "win11-dark",
+    "gtk_theme": "Spaced-Win11-Dark",
+    "layout": "win11",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      1520,
+      1320
+    ],
+    "css_sha256": "3cd62496f2f26533b6f1e437c432e376981ca4bdd809f422ce4199610f417bae",
+    "geometry": "4k/win11-dark.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "geoworks",
+    "gtk_theme": "Spaced-Geoworks",
+    "layout": "geoworks",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      920,
+      1040
+    ],
+    "css_sha256": "cdcb4aa798ba81948dae31053fc62cb0934801610d45c56548572c7b65e4329f",
+    "geometry": "4k/geoworks.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "android",
+    "gtk_theme": "Spaced-Android",
+    "layout": "android",
+    "scale": 2,
+    "panel_position": "top",
+    "panel_size": 30,
+    "pixels": [
+      960,
+      1400
+    ],
+    "css_sha256": "06b22288b4c80000a73aefc5bc15b2aef694755e580e377f784b77c34aed1051",
+    "geometry": "4k/android.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "hyprland",
+    "gtk_theme": "Spaced-Hyprland",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "top",
+    "panel_size": 26,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "a96f42e1c1d1c6386e608151095c60f9c01ef873ebfe0f2b78c59decd116ef6e",
+    "geometry": "4k/hyprland.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "hyprspaced",
+    "gtk_theme": "Spaced-HyprSpaced",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "7d7f5c7936975fb779784867060bb38b7f674147a2591e6d2b951e9d4189b431",
+    "geometry": "4k/hyprspaced.png.json",
+    "checks": "passed"
+  },
+  {
+    "theme_id": "based-spaced",
+    "gtk_theme": "Spaced-Based",
+    "layout": "default",
+    "scale": 2,
+    "panel_position": "bottom",
+    "panel_size": 30,
+    "pixels": [
+      822,
+      1020
+    ],
+    "css_sha256": "0b943bdd8020ee799afac2fc6447a34f6f4f075f8d6a8e4b9a8e701152464d9d",
+    "geometry": "4k/based-spaced.png.json",
+    "checks": "passed"
+  }
+]

@@ -211,3 +211,11 @@ category_test = executable('category-test', 'category-test.c', dependencies: [li
 test('categories', under_xvfb,
      args: ['--', meson.project_source_root() / 'tests/category-menu.sh', category_test],
      env: dark_theme_env, timeout: 10)
+
+layout_test = executable('layout-test', 'layout-test.c',
+                        dependencies: [link_libfrontend, link_libresources])
+foreach layout : ['default', 'win311', 'winxp', 'win7', 'win11', 'macos', 'ubuntu', 'mint', 'android', 'geoworks']
+    test('layout-' + layout, under_xvfb,
+         args: ['--dbus', '--', meson.project_source_root() / 'tests/layout-menu.sh', layout_test, layout],
+         env: dark_theme_env, timeout: 30)
+endforeach

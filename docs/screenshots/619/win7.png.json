@@ -1,0 +1,12 @@
+{
+"search": [12,527,536,31],
+"applications": [12,45,380,474],
+"categories": [404,45,144,330],
+"first_app": [12,45,380,30],
+"session": [12,566,536,22],
+"window": [0,440,560,600],
+"scale": 1,
+"gtk_theme": "Spaced-Win7",
+"layout": "win7",
+"visible_apps": 12
+}
