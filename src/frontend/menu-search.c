@@ -132,11 +132,14 @@ __brisk_pure__ gboolean brisk_menu_window_filter_apps(BriskMenuWindow *self, Gtk
                 return FALSE;
         }
 
-        /* Item ID's are unique, so the last entry added for an ID is the
-         * button we want to display. Basically, a button can be duplicated and
-         * appear in multiple categories. By keeping a unique ID -> button mapping,
-         * we ensure we only ever show it once in the search function.
-         */
+        /* Each app category owns its own button. A different category's
+         * button may have replaced it in the global index. */
+        if (!self->search_term && self->active_section &&
+            g_strcmp0(brisk_section_get_backend_id(self->active_section), "apps") == 0) {
+                return brisk_menu_window_filter_section(self, item);
+        }
+
+        /* All, Favorites and search share a single result per application. */
         item_id = brisk_item_get_id(item);
         if (item_id) {
                 compare_child = g_hash_table_lookup(self->item_store, item_id);

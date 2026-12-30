@@ -4,6 +4,7 @@
 BRISK_BEGIN_PEDANTIC
 #include "apps/apps-backend.h"
 #include "apps/apps-item.h"
+#include "favourites/favourites-section.h"
 #include "menu-private.h"
 BRISK_END_PEDANTIC
 
@@ -12,6 +13,59 @@ static GPtrArray *items, *sections;
 static void collect(__brisk_unused__ BriskBackend *backend, gpointer object, GPtrArray *array)
 {
         g_ptr_array_add(array, object);
+}
+
+static void check_view(BriskMenuWindow *window, GtkWidget **buttons, BriskSection *section,
+                       gchar *term, guint expected)
+{
+        guint count = 0;
+        window->active_section = section;
+        window->search_term = term;
+        for (guint i = 0; i < items->len; i++) {
+                if (brisk_menu_window_filter_apps(window, buttons[i])) {
+                        count++;
+                        if (section && !term) {
+                                g_assert_true(brisk_section_can_show_item(section,
+                                                                         g_ptr_array_index(items, i)));
+                        }
+                }
+        }
+        g_print("%s / %s: %u\n", section ? brisk_section_get_id(section) : "All",
+                term ? term : "browse", count);
+        g_assert_cmpuint(count, ==, expected);
+}
+
+static void check_filters(void)
+{
+        BriskMenuWindow window = { 0 };
+        GtkWidget *buttons[2];
+        BriskBackend *backend = brisk_favourites_backend_new();
+        BriskFavouritesBackend *favs = BRISK_FAVOURITES_BACKEND(backend);
+        BriskSection *pinned = brisk_favourites_section_new(favs);
+        const gchar *ids[] = { "example.desktop", NULL };
+
+        g_settings_set_strv(favs->settings, "favourites", ids);
+        window.item_store = g_hash_table_new(g_str_hash, g_str_equal);
+        for (guint i = 0; i < items->len; i++) {
+                BriskItem *item = g_ptr_array_index(items, i);
+                buttons[i] = g_object_ref_sink(g_object_new(BRISK_TYPE_MENU_ENTRY_BUTTON,
+                                                             "item", g_object_ref(item), NULL));
+                g_hash_table_insert(window.item_store, (gpointer)brisk_item_get_id(item), buttons[i]);
+        }
+        check_view(&window, buttons, NULL, NULL, 1);
+        check_view(&window, buttons, pinned, NULL, 1);
+        for (guint i = 0; i < sections->len; i++) {
+                BriskSection *section = g_ptr_array_index(sections, i);
+                check_view(&window, buttons, section, "example", 1);
+                check_view(&window, buttons, section, "unmatched", 0);
+                check_view(&window, buttons, section, NULL, 1);
+        }
+        g_hash_table_unref(window.item_store);
+        for (guint i = 0; i < items->len; i++) {
+                g_object_unref(buttons[i]);
+        }
+        g_object_unref(pinned);
+        g_object_unref(backend);
 }
 
 int main(int argc, char **argv)
@@ -39,6 +93,7 @@ int main(int argc, char **argv)
                 }
                 g_assert_cmpuint(count, ==, 1);
         }
+        check_filters();
         g_ptr_array_unref(items);
         g_ptr_array_unref(sections);
         g_object_unref(backend);
