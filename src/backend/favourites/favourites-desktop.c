@@ -32,8 +32,6 @@ typedef enum {
         PIN_STATUS_UNPINNED = 2,
 } DesktopPinStatus;
 
-extern BriskFavouritesBackend * BriskFavouritesBackendInstance;
-
 /**
  * get_desktop_item_source:
  *
@@ -91,7 +89,6 @@ static void brisk_favourites_backend_action_desktop_pin(__brisk_unused__ GSimple
                                                         __brisk_unused__ GVariant *parameter,
                                                         BriskFavouritesBackend *self)
 {
-        self = BriskFavouritesBackendInstance;
         autofree(GFile) *source = NULL;
         autofree(GFile) *dest = NULL;
         autofree(GError) *error = NULL;
@@ -138,7 +135,6 @@ static void brisk_favourites_backend_action_desktop_unpin(__brisk_unused__ GSimp
                                                           __brisk_unused__ GVariant *parameter,
                                                           BriskFavouritesBackend *self)
 {
-        self = BriskFavouritesBackendInstance;
         autofree(GFile) *source = NULL;
         autofree(GFile) *dest = NULL;
         autofree(GError) *error = NULL;
@@ -197,15 +193,15 @@ static DesktopPinStatus brisk_favourites_backend_get_desktop_pin_status(BriskIte
 void brisk_favourites_backend_init_desktop(BriskFavouritesBackend *self)
 {
         self->action_add_desktop = g_simple_action_new("favourites.pin-desktop", NULL);
-        g_signal_connect(self->action_add_desktop,
-                         "activate",
-                         G_CALLBACK(brisk_favourites_backend_action_desktop_pin),
-                         self);
+        g_signal_connect_object(self->action_add_desktop,
+                                "activate",
+                                G_CALLBACK(brisk_favourites_backend_action_desktop_pin),
+                                self, 0);
         self->action_remove_desktop = g_simple_action_new("favourites.unpin-desktop", NULL);
-        g_signal_connect(self->action_remove_desktop,
-                         "activate",
-                         G_CALLBACK(brisk_favourites_backend_action_desktop_unpin),
-                         self);
+        g_signal_connect_object(self->action_remove_desktop,
+                                "activate",
+                                G_CALLBACK(brisk_favourites_backend_action_desktop_unpin),
+                                self, 0);
 }
 
 /**

@@ -35,6 +35,28 @@ static void check_view(BriskMenuWindow *window, GtkWidget **buttons, BriskSectio
         g_assert_cmpuint(count, ==, expected);
 }
 
+static void check_independent_menus(BriskFavouritesBackend *first, BriskItem *example,
+                                    BriskItem *pro)
+{
+        BriskFavouritesBackend *second = BRISK_FAVOURITES_BACKEND(brisk_favourites_backend_new());
+        const gchar *empty[] = { NULL };
+
+        g_settings_set_strv(first->settings, "favourites", empty);
+        first->active_item = example;
+        second->active_item = pro;
+        g_action_activate(G_ACTION(first->action_add), NULL);
+        g_assert_true(brisk_favourites_backend_is_pinned(first, example));
+        g_assert_true(brisk_favourites_backend_is_pinned(second, example));
+        g_assert_false(brisk_favourites_backend_is_pinned(second, pro));
+        g_assert_true(second->active_item == pro);
+
+        first->active_item = example;
+        g_action_activate(G_ACTION(first->action_remove), NULL);
+        g_assert_false(brisk_favourites_backend_is_pinned(first, example));
+        g_assert_false(brisk_favourites_backend_is_pinned(second, example));
+        g_object_unref(second);
+}
+
 static void check_filters(void)
 {
         BriskMenuWindow window = { 0 };
@@ -51,6 +73,7 @@ static void check_filters(void)
         pro = brisk_apps_item_new(info, "Other.mate-directory");
         g_object_unref(info);
 
+        check_independent_menus(favs, example, pro);
         g_settings_set_strv(favs->settings, "favourites", ids);
         /* Pin order overrides alphabetical order, even for adjacent entries. */
         window.active_section = pinned;
