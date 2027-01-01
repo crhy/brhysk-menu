@@ -29,19 +29,19 @@ jobs:
               apt-get update
               apt-get install -y --no-install-recommends \
                 build-essential ca-certificates pkg-config meson ninja-build git gettext desktop-file-utils \
-                libgtk-3-dev libmate-menu-dev libmate-panel-applet-dev libnotify-dev libx11-dev \
+                libgtk-3-dev libmate-menu-dev libmate-panel-applet-dev libnotify-dev libx11-dev libxi-dev \
                 xvfb xauth mate-panel mate-menus marco dbus dbus-x11 xdotool x11-utils imagemagick tesseract-ocr \
                 adwaita-icon-theme fonts-dejavu-core libglib2.0-bin python3-gi python3-dbus gir1.2-gtk-3.0 procps locales
               ;;
             fedora)
               dnf -y install \
-                gcc meson ninja-build git gettext desktop-file-utils pkgconf-pkg-config gtk3-devel \
+                gcc meson ninja-build git gettext desktop-file-utils pkgconf-pkg-config gtk3-devel libXi-devel \
                 mate-panel-devel mate-menus-devel libnotify-devel libX11-devel \
                 libasan libubsan xorg-x11-server-Xvfb glibc-langpack-en dbus-daemon dbus-x11 procps-ng
               ;;
             arch)
               pacman -Syu --noconfirm --needed \
-                base-devel meson git glib2-devel gtk3 mate-panel mate-menus libnotify \
+                base-devel meson git glib2-devel gtk3 libxi mate-panel mate-menus libnotify \
                 desktop-file-utils xorg-server-xvfb dbus
               ;;
           esac

@@ -192,4 +192,31 @@ wait_for 6 sh -c "for w in \$(xdotool search --pid $APPLET_PID); do n=\$(xdotool
     || fail "About window does not say Brhysk Menu"
 log "About window says Brhysk Menu"
 
+# Super: a tap opens the menu. Held for a mouse button or another key it belongs
+# to the window manager, whatever the lock keys are, and the menu stays shut.
+open_menus() {
+    local w n=0
+    for w in $(xdotool search --name "^brisk-menu$"); do
+        xwininfo -id "$w" 2>/dev/null | grep -q "Map State: IsViewable" || continue
+        eval "$(xdotool getwindowgeometry --shell "$w")"
+        [ $((WIDTH * HEIGHT)) -gt 10000 ] && n=$((n + 1))
+    done
+    echo "$n"
+}
+xdotool mousemove 700 500
+[ "$(open_menus)" = 0 ] || fail "a menu is open before the Super test"
+for lock in without with; do
+    [ "$lock" = with ] && xdotool key Num_Lock
+    for button in 1 3; do
+        xdotool keydown super; sleep 0.1; xdotool mousedown $button; sleep 0.1
+        xdotool mousemove_relative 20 0 mouseup $button; sleep 0.1; xdotool keyup super; sleep 0.6
+        [ "$(open_menus)" = 0 ] || fail "Super with button $button opens the menu ($lock Num Lock)"
+    done
+    xdotool key super+x; sleep 0.6
+    [ "$(open_menus)" = 0 ] || fail "Super+x opens the menu ($lock Num Lock)"
+done
+xdotool key super; sleep 0.8   # both menus of this panel have the key
+[ "$(open_menus)" -ge 1 ] || fail "Super does not open the menu"
+log "Super opens the menu only on a tap"
+
 log "PASS"

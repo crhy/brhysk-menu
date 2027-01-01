@@ -60,6 +60,7 @@ dep_gtk3 = dependency('gtk+-3.0', version: gtk_min_version)
 dep_gio_unix = dependency('gio-unix-2.0', version: glib_min_version)
 dep_gdkx11 = dependency('gdk-x11-3.0', version: gtk_min_version)
 dep_x11 = dependency('x11')
+dep_xi = dependency('xi')
 
 # MATE dependencies
 dep_mate_applet = dependency('libmatepanelapplet-4.0', version: mate_min_version)

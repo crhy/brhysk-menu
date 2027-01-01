@@ -9,6 +9,11 @@ export GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$fixture/schema"
 export BRISK_LAUNCH_MARKER="$fixture/launched" BRISK_ACTION_MARKER="$fixture/action"
 mkdir -p "$XDG_CONFIG_HOME/menus" "$XDG_DATA_HOME/applications" "$GSETTINGS_SCHEMA_DIR"
 cp "$BRISK_SCHEMA" "$GSETTINGS_SCHEMA_DIR/"
+# libmate-menu 1.28.1 reads a setting of the panel, and aborts without its schema.
+for schema in /usr/share/glib-2.0/schemas/org.mate.panel.enums.xml \
+              /usr/share/glib-2.0/schemas/org.mate.panel.gschema.xml; do
+    if [ -e "$schema" ]; then cp "$schema" "$GSETTINGS_SCHEMA_DIR/"; fi
+done
 glib-compile-schemas --strict "$GSETTINGS_SCHEMA_DIR"
 # GTK finds the actual overlay theme here, including its relative imports.
 if [ -n "${BRISK_OVERLAYS:-}" ]; then

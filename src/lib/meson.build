@@ -4,6 +4,7 @@ libutil_sources = [
 
 libutil_dependencies = [
     dep_x11,
+    dep_xi,
     dep_gdkx11,
     dep_gtk3,
 ]

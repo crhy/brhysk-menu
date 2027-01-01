@@ -10,6 +10,11 @@ export XDG_DATA_DIRS="$XDG_DATA_HOME"
 export GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$XDG_CONFIG_HOME"
 mkdir -p "$XDG_CONFIG_HOME/menus" "$XDG_DATA_HOME/applications"
 cp "$BRISK_SCHEMA" "$GSETTINGS_SCHEMA_DIR/"
+# libmate-menu 1.28.1 reads a setting of the panel, and aborts without its schema.
+for schema in /usr/share/glib-2.0/schemas/org.mate.panel.enums.xml \
+              /usr/share/glib-2.0/schemas/org.mate.panel.gschema.xml; do
+    if [ -e "$schema" ]; then cp "$schema" "$GSETTINGS_SCHEMA_DIR/"; fi
+done
 glib-compile-schemas "$GSETTINGS_SCHEMA_DIR"
 cat >"$XDG_DATA_HOME/applications/example.desktop" <<'APP'
 [Desktop Entry]

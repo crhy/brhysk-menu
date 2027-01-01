@@ -17,9 +17,9 @@
 
 BRISK_BEGIN_PEDANTIC
 #include "key-binder.h"
-#include <X11/Xatom.h>
 #include <X11/XKBlib.h>
 #include <X11/Xlib.h>
+#include <X11/extensions/XInput2.h>
 #include <gdk/gdk.h>
 #include <gdk/gdkx.h>
 #include <gtk/gtk.h>
@@ -37,6 +37,8 @@ struct _BriskKeyBinder {
         GdkWindow *root_window;
         GHashTable *bindings;
         gboolean wait_for_release;
+        KeyCode pressed;
+        int xi_opcode; /* 0: no raw events, the keyboard stays grabbed until the release */
 };
 
 /**
@@ -52,6 +54,7 @@ typedef struct KeyBinding {
 } KeyBinding;
 
 static GdkFilterReturn brisk_key_binder_filter(GdkXEvent *xevent, GdkEvent *event, gpointer v);
+static GdkFilterReturn brisk_key_binder_raw_filter(GdkXEvent *xevent, GdkEvent *event, gpointer v);
 static void free_keybinding(KeyBinding *binding);
 
 /**
@@ -92,6 +95,7 @@ static void brisk_key_binder_dispose(GObject *obj)
         self = BRISK_KEY_BINDER(obj);
         if (self->root_window) {
                 gdk_window_remove_filter(self->root_window, brisk_key_binder_filter, self);
+                gdk_window_remove_filter(NULL, brisk_key_binder_raw_filter, self);
                 self->root_window = NULL;
         }
 
@@ -133,73 +137,73 @@ static void brisk_key_binder_init(BriskKeyBinder *self)
         }
         self->root_window = root;
         gdk_window_add_filter(root, brisk_key_binder_filter, self);
+
+        /* A grabbed Super key keeps the keyboard for the menu until it is released. Compiz then
+         * cannot move or size a window with Super and the mouse, and other programs do not get
+         * their Super shortcuts. So let go of it at once, and only listen to what follows.
+         * GDK has already told the server which XInput 2 it speaks; asking again is an error. */
+        Display *display = GDK_WINDOW_XDISPLAY(root);
+        int opcode, first_event, first_error;
+        if (XQueryExtension(display, "XInputExtension", &opcode, &first_event, &first_error)) {
+                unsigned char bits[XIMaskLen(XI_RawButtonPress)] = { 0 };
+                XIEventMask mask = { .deviceid = XIAllMasterDevices,
+                                     .mask_len = sizeof(bits),
+                                     .mask = bits };
+                XISetMask(bits, XI_RawKeyPress);
+                XISetMask(bits, XI_RawKeyRelease);
+                XISetMask(bits, XI_RawButtonPress);
+                gdk_error_trap_push();
+                XISelectEvents(display, GDK_WINDOW_XID(root), &mask, 1);
+                if (!gdk_error_trap_pop()) {
+                        gdk_window_add_filter(NULL, brisk_key_binder_raw_filter, self);
+                        self->xi_opcode = opcode;
+                }
+        }
 }
 
-static char* get_window_manager(void)
+/**
+ * What follows the press of a shortcut, whichever program it goes to: its own release is a tap,
+ * another key or a mouse button makes it part of somebody else's shortcut.
+ */
+static GdkFilterReturn brisk_key_binder_raw_filter(GdkXEvent *xevent, GdkEvent *event, gpointer v)
 {
-        Window *xwindow;
-        Window wm_window;
-        Atom type;
-        gint format;
-        gulong nitems;
-        gulong bytes_after;
+        BriskKeyBinder *self = v;
+        XGenericEventCookie *cookie = &((XEvent *)xevent)->xcookie;
+        GHashTableIter iter = { 0 };
+        const KeyBinding *binding = NULL;
+        KeyCode keycode;
 
-        Atom wm_check = gdk_x11_get_xatom_by_name ("_NET_SUPPORTING_WM_CHECK");
-
-        XGetWindowProperty (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), GDK_ROOT_WINDOW (),
-                            wm_check, 0, G_MAXLONG, False, XA_WINDOW, &type, &format,
-                            &nitems, &bytes_after, (guchar **) &xwindow);
-
-        if (type != XA_WINDOW)
-        {
-                return g_strdup ("Unknown");
+        if (cookie->type != GenericEvent || cookie->extension != self->xi_opcode ||
+            !self->wait_for_release || !cookie->data) {
+                return GDK_FILTER_CONTINUE;
+        }
+        if (cookie->evtype == XI_RawButtonPress) {
+                self->wait_for_release = FALSE;
+                return GDK_FILTER_CONTINUE;
+        }
+        if (cookie->evtype != XI_RawKeyPress && cookie->evtype != XI_RawKeyRelease) {
+                return GDK_FILTER_CONTINUE;
         }
 
-        gdk_error_trap_push ();
-        XSelectInput (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), *xwindow,
-                      StructureNotifyMask | PropertyChangeMask);
-        XSync (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), False);
-
-        if (gdk_error_trap_pop ())
-        {
-                XFree (xwindow);
-                return g_strdup ("Unknown");
+        keycode = (KeyCode)((XIRawEvent *)cookie->data)->detail;
+        if (keycode != self->pressed) {
+                /* the release of a key that was down before says nothing */
+                if (cookie->evtype == XI_RawKeyPress) {
+                        self->wait_for_release = FALSE;
+                }
+                return GDK_FILTER_CONTINUE;
         }
-
-        wm_window = *xwindow;
-        XFree (xwindow);
-
-        Atom utf8_string = gdk_x11_get_xatom_by_name ("UTF8_STRING");
-        Atom wm_name = gdk_x11_get_xatom_by_name ("_NET_WM_NAME");
-        gchar *val;
-        gchar *wm;
-        int result;
-
-        val = NULL;
-
-        gdk_error_trap_push ();
-        result = XGetWindowProperty (GDK_DISPLAY_XDISPLAY(gdk_display_get_default()),
-                                     wm_window,
-                                     wm_name,
-                                     0, G_MAXLONG,
-                                     False, utf8_string,
-                                     &type, &format, &nitems,
-                                     &bytes_after, (guchar **) &val);
-
-        if (gdk_error_trap_pop () || result != Success || type != utf8_string || format != 8 ||
-            nitems == 0 || !g_utf8_validate (val, (gssize)nitems, NULL))
-        {
-                wm = NULL;
+        if (cookie->evtype == XI_RawKeyRelease) {
+                self->wait_for_release = FALSE;
+                g_hash_table_iter_init(&iter, self->bindings);
+                while (g_hash_table_iter_next(&iter, NULL, (void **)&binding)) {
+                        if (binding->keycode == keycode) {
+                                binding->func(event, binding->udata);
+                                break;
+                        }
+                }
         }
-        else
-        {
-                wm = g_strndup (val, nitems);
-        }
-
-        if (val)
-                XFree (val);
-
-        return wm;
+        return GDK_FILTER_CONTINUE;
 }
 
 /**
@@ -219,7 +223,7 @@ static GdkFilterReturn brisk_key_binder_filter(GdkXEvent *xevent, GdkEvent *even
         self = BRISK_KEY_BINDER(v);
         display = GDK_WINDOW_XDISPLAY(self->root_window);
 
-        if (xev->type != KeyRelease && xev->type != KeyPress && xev->type != ButtonPress) {
+        if (xev->type != KeyRelease && xev->type != KeyPress) {
                 return GDK_FILTER_CONTINUE;
         }
 
@@ -241,46 +245,18 @@ static GdkFilterReturn brisk_key_binder_filter(GdkXEvent *xevent, GdkEvent *even
                         /* capture initial key press */
                         if (mods == binding->mods) {
                                 self->wait_for_release = TRUE;
+                                self->pressed = binding->keycode;
+                                if (self->xi_opcode) {
+                                        XUngrabKeyboard(display, xev->xkey.time);
+                                        XFlush(display);
+                                }
                         }
                 } else if (xev->type == KeyRelease && xev->xkey.keycode == binding->keycode &&
                            self->wait_for_release) {
                         /* capture release within same shortcut sequence */
                         binding->func(event, binding->udata);
                         self->wait_for_release = FALSE;
-                } else if (xev->type == ButtonPress) {
-                        /* Modifiers are often used with mouse events.
-                         * Don't let the key-binder swallow those */
-                        XAllowEvents(display, ReplayPointer, CurrentTime);
-
-                        /* Compiz would rather not have the event sent to it and just read it from
-                         * the replayed queue. All other window managers seem to expect an event. */
-                        gchar *wm = get_window_manager ();
-                        if (g_strcmp0 (wm, "Compiz") != 0) {
-                                Window root_return, child_return;
-                                int root_x_return, root_y_return;
-                                int win_x_return, win_y_return;
-                                unsigned int mask_return;
-                                XUngrabKeyboard(display, CurrentTime);
-                                XUngrabPointer(display, CurrentTime);
-                                XQueryPointer(display,
-                                              GDK_WINDOW_XID(self->root_window),
-                                              &root_return,
-                                              &child_return,
-                                              &root_x_return,
-                                              &root_y_return,
-                                              &win_x_return,
-                                              &win_y_return,
-                                              &mask_return);
-                                XSendEvent(display,
-                                           child_return,
-                                           TRUE,
-                                           ButtonPressMask,
-                                           xev);
-                        }
-                        g_free (wm);
-
-                        self->wait_for_release = FALSE;
-                } else {
+                } else if (!self->xi_opcode || xev->type == KeyPress) {
                         XUngrabKeyboard(display, xev->xkey.time);
                         /* when breaking the shortcut sequence, send the event up the window
                          * hierarchy in case it's part of a different shortcut sequence
@@ -339,15 +315,6 @@ gboolean brisk_key_binder_bind(BriskKeyBinder *self, const gchar *shortcut, Bind
         }
         gdk_flush();
 
-        if (!mod) {
-                gdk_error_trap_push();
-                /* We grab Super+click so that we can forward it to the window manager and allow
-                 * Super+click bindings (window move, resize, etc.) */
-                XGrabButton(display, AnyButton, Mod4Mask, id, TRUE, ButtonPressMask, GrabModeSync,
-                            GrabModeAsync, None, None);
-                gdk_flush();
-        }
-
         return TRUE;
 }
 
@@ -372,7 +339,9 @@ static void free_keybinding(KeyBinding *binding)
         if (window) {
                 display = GDK_WINDOW_XDISPLAY(window);
                 id = GDK_WINDOW_XID(window);
-                XUngrabKey(display, binding->keycode, binding->mods, id);
+                for (size_t i = 0; i < G_N_ELEMENTS(_modifiers); i++) {
+                        XUngrabKey(display, binding->keycode, binding->mods | _modifiers[i], id);
+                }
         } else {
                 g_warning("Could not find root window to XUngrabKey");
         }
