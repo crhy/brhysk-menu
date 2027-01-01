@@ -256,8 +256,10 @@ int main(int argc, char **argv)
         brisk_menu_window_update_screen_position(base); pump(150);
         count_rows(apps, 12);
         count_rail(base, 12);
-        if (g_str_equal(layout, "macos") || g_str_equal(layout, "ubuntu") || g_str_equal(layout, "android"))
+        if (g_str_equal(layout, "macos") || g_str_equal(layout, "ubuntu") || g_str_equal(layout, "android")) {
+                g_assert_true(BRISK_LAYOUT_WINDOW(base)->layout->fullscreen);
                 g_assert_cmpstr(brisk_section_get_id(base->active_section), ==, "all-items:main");
+        }
         geometry(base, apps, scroll, categories, output);
 
         /* Real filtering and category radios, including Unicode case folding. */

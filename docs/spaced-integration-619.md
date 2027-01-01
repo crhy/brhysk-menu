@@ -76,7 +76,7 @@ allocates, up to the listed maximum.
 | `macos` | 900 × 640 | Centered application drawer, top search, up to six columns, categories beneath the grid |
 | `ubuntu` | 960 × 680 | Centered application drawer, top search, categories left, up to six columns |
 | `mint` | 740 × 560 | Favorites icon rail left, categories in the middle, application list right, bottom search |
-| `android` | 480 × 700 | Centered portrait application drawer, up to four columns, category strip above, bottom search |
+| `android` | Work area | Application drawer over the whole screen, wide search bar on top, up to six columns |
 | `geoworks` | 460 × 520 | Express Menu title, raised application list, categories left, bottom search |
 
 The macOS, Ubuntu and Android drawers initially select All Applications. Other

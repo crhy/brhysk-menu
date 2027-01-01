@@ -20,7 +20,7 @@ static const BriskLayout layouts[] = {
         {"macos",   1920,1080, 7, GTK_POS_BOTTOM, FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, NULL},
         {"ubuntu",  1920,1080, 8, GTK_POS_LEFT,   FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, NULL},
         {"mint",     620, 540, 1, GTK_POS_LEFT,   FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, FALSE, NULL},
-        {"android",  480, 700, 4, GTK_POS_TOP,    TRUE,  TRUE,  FALSE, FALSE, FALSE, FALSE, FALSE, NULL},
+        {"android", 1920,1080, 6, GTK_POS_TOP,    FALSE, TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, NULL},
         {"geoworks", 460, 520, 1, GTK_POS_LEFT,   TRUE,  FALSE, FALSE, FALSE, TRUE,  FALSE, FALSE, NULL},
 };
 
@@ -749,7 +749,8 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         g_signal_connect_swapped(base->search, "activate", G_CALLBACK(brisk_layout_window_key_activate), self);
         if (p->fullscreen) {
                 gtk_widget_set_halign(base->search, GTK_ALIGN_CENTER);
-                gtk_entry_set_width_chars(GTK_ENTRY(base->search), 28);
+                /* Android has a wide search bar over its app drawer. */
+                gtk_entry_set_width_chars(GTK_ENTRY(base->search), g_str_equal(p->id, "android") ? 60 : 28);
         }
         if (!p->search_bottom) gtk_box_pack_start(GTK_BOX(root), base->search, FALSE, FALSE, 0);
 
