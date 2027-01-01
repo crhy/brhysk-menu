@@ -14,6 +14,8 @@
 #include "util.h"
 
 BRISK_BEGIN_PEDANTIC
+#include "backend/favourites/favourites-backend.h"
+#include "backend/favourites/favourites-section.h"
 #include "backend/item.h"
 #include "entry-button.h"
 #include "launcher.h"
@@ -25,6 +27,11 @@ static void brisk_menu_entry_drag_begin(GtkWidget *widget, GdkDragContext *conte
 static void brisk_menu_entry_drag_end(GtkWidget *widget, GdkDragContext *context);
 static void brisk_menu_entry_drag_data(GtkWidget *widget, GdkDragContext *context,
                                        GtkSelectionData *data, guint info, guint time);
+static gboolean brisk_menu_entry_drag_motion(GtkWidget *widget, GdkDragContext *context, gint x,
+                                             gint y, guint time);
+static void brisk_menu_entry_drag_leave(GtkWidget *widget, GdkDragContext *context, guint time);
+static gboolean brisk_menu_entry_drag_drop(GtkWidget *widget, GdkDragContext *context, gint x,
+                                           gint y, guint time);
 static gboolean brisk_menu_entry_button_release_event(GtkWidget *wid, GdkEventButton *event);
 
 /**
@@ -112,6 +119,9 @@ static void brisk_menu_entry_button_class_init(BriskMenuEntryButtonClass *klazz)
         wid_class->drag_data_get = brisk_menu_entry_drag_data;
         wid_class->drag_begin = brisk_menu_entry_drag_begin;
         wid_class->drag_end = brisk_menu_entry_drag_end;
+        wid_class->drag_motion = brisk_menu_entry_drag_motion;
+        wid_class->drag_leave = brisk_menu_entry_drag_leave;
+        wid_class->drag_drop = brisk_menu_entry_drag_drop;
         wid_class->button_release_event = brisk_menu_entry_button_release_event;
 
         /**
@@ -154,10 +164,14 @@ static void brisk_menu_entry_button_init(BriskMenuEntryButton *self)
         static const GtkTargetEntry drag_targets[] = {
                 { "text/uri-list", 0, 0 },
                 { "application/x-desktop", 0, 0 },
+                { "application/x-brisk-favourite", GTK_TARGET_SAME_APP, 0 },
         };
 
         /* Hook up drag so users can drag .desktop from here elsewhere */
-        gtk_drag_source_set(GTK_WIDGET(self), GDK_BUTTON1_MASK, drag_targets, 2, GDK_ACTION_COPY);
+        gtk_drag_source_set(GTK_WIDGET(self), GDK_BUTTON1_MASK, drag_targets, 3, GDK_ACTION_COPY);
+
+        /* Favorites change places by dragging one onto another */
+        gtk_drag_dest_set(GTK_WIDGET(self), 0, &drag_targets[2], 1, GDK_ACTION_COPY);
 }
 
 /**
@@ -185,25 +199,119 @@ static void brisk_menu_entry_drag_begin(GtkWidget *widget, GdkDragContext *conte
         gtk_drag_set_icon_gicon(context, reffed_icon, 0, 0);
 }
 
-static gboolean hide_toplevel(GtkWidget *widget)
+/**
+ * The favorite being dragged over this one, or NULL: both must be in the view
+ * that shows the user's own order (the Favorites list, or Mint's launch rail).
+ */
+static BriskMenuEntryButton *dragged_favourite(GtkWidget *widget, GdkDragContext *context)
 {
-        GtkWidget *toplevel = NULL;
+        GtkWidget *source = gtk_drag_get_source_widget(context);
+        GtkWidget *toplevel = gtk_widget_get_toplevel(widget);
+        BriskMenuWindow *window = NULL;
+        gboolean in_list = FALSE;
 
-        /* Hide toplevel to avoid grab problems */
-        toplevel = gtk_widget_get_toplevel(widget);
-        gtk_widget_hide(toplevel);
+        if (!source || source == widget || !BRISK_IS_MENU_ENTRY_BUTTON(source) ||
+            !BRISK_IS_MENU_WINDOW(toplevel) || gtk_widget_get_toplevel(source) != toplevel) {
+                return NULL;
+        }
+        window = BRISK_MENU_WINDOW(toplevel);
+        in_list = gtk_widget_get_ancestor(widget, GTK_TYPE_FLOW_BOX) != NULL ||
+                  gtk_widget_get_ancestor(widget, GTK_TYPE_LIST_BOX) != NULL;
+        if (in_list &&
+            (window->search_term || !BRISK_IS_FAVOURITES_SECTION(window->active_section))) {
+                return NULL;
+        }
+        return BRISK_MENU_ENTRY_BUTTON(source);
+}
 
-        return FALSE;
+static gboolean brisk_menu_entry_drag_motion(GtkWidget *widget, GdkDragContext *context,
+                                             __brisk_unused__ gint x, __brisk_unused__ gint y,
+                                             guint time)
+{
+        if (!dragged_favourite(widget, context)) {
+                return FALSE;
+        }
+        gtk_drag_highlight(widget);
+        gdk_drag_status(context, GDK_ACTION_COPY, time);
+        return TRUE;
+}
+
+static void brisk_menu_entry_drag_leave(GtkWidget *widget,
+                                        __brisk_unused__ GdkDragContext *context,
+                                        __brisk_unused__ guint time)
+{
+        gtk_drag_unhighlight(widget);
+}
+
+typedef struct {
+        BriskMenuWindow *window;
+        gchar *id;
+        gchar *target;
+} FavouriteMove;
+
+/* After the drag is over: the new order rebuilds buttons the drag still uses. */
+static gboolean move_favourite(FavouriteMove *move)
+{
+        if (move->window->settings) {
+                brisk_favourites_move(move->window->settings, move->id, move->target);
+        }
+        g_object_unref(move->window);
+        g_free(move->id);
+        g_free(move->target);
+        g_free(move);
+        return G_SOURCE_REMOVE;
+}
+
+static gboolean brisk_menu_entry_drag_drop(GtkWidget *widget, GdkDragContext *context,
+                                           __brisk_unused__ gint x, __brisk_unused__ gint y,
+                                           guint time)
+{
+        BriskMenuEntryButton *source = dragged_favourite(widget, context);
+        FavouriteMove *move = NULL;
+
+        if (!source) {
+                return FALSE;
+        }
+        move = g_new0(FavouriteMove, 1);
+        move->window = g_object_ref(BRISK_MENU_WINDOW(gtk_widget_get_toplevel(widget)));
+        move->id = g_strdup(brisk_item_get_id(source->item));
+        move->target = g_strdup(brisk_item_get_id(BRISK_MENU_ENTRY_BUTTON(widget)->item));
+        gtk_drag_finish(context, TRUE, FALSE, time);
+        g_idle_add_full(G_PRIORITY_LOW, (GSourceFunc)move_favourite, move, NULL);
+        return TRUE;
+}
+
+/**
+ * A drag that ended inside the menu leaves it open. One that went to the
+ * desktop or another program closes it, to avoid grab problems.
+ */
+static gboolean after_drag(GtkWidget *toplevel)
+{
+        GdkWindow *window = gtk_widget_get_window(toplevel);
+        gint x = -1, y = -1;
+
+        if (window && gtk_widget_get_visible(toplevel)) {
+                GdkSeat *seat = gdk_display_get_default_seat(gtk_widget_get_display(toplevel));
+                gdk_window_get_device_position(window, gdk_seat_get_pointer(seat), &x, &y, NULL);
+                if (x >= 0 && y >= 0 && x < gdk_window_get_width(window) &&
+                    y < gdk_window_get_height(window) && BRISK_IS_MENU_WINDOW(toplevel)) {
+                        brisk_menu_window_regrab(BRISK_MENU_WINDOW(toplevel));
+                } else {
+                        gtk_widget_hide(toplevel);
+                }
+        }
+        g_object_unref(toplevel);
+        return G_SOURCE_REMOVE;
 }
 
 /**
  * Clean up the ref'd icon
  */
-static void brisk_menu_entry_drag_end(__brisk_unused__ GtkWidget *widget, GdkDragContext *context)
+static void brisk_menu_entry_drag_end(GtkWidget *widget, GdkDragContext *context)
 {
         GIcon *icon = NULL;
 
-        g_idle_add((GSourceFunc)hide_toplevel, widget);
+        g_idle_add((GSourceFunc)after_drag, g_object_ref(gtk_widget_get_toplevel(widget)));
 
         icon = g_object_get_data(G_OBJECT(context), "_drag_icon_brisk");
         if (!icon) {

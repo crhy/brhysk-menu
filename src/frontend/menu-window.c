@@ -40,6 +40,12 @@ static void brisk_menu_window_dispose(GObject *obj)
 {
         BriskMenuWindow *self = BRISK_MENU_WINDOW(obj);
 
+        /* GTK hides an open window while disposing it, and hiding resets the
+         * menu to its first section: do that while the sections still exist. */
+        if (self->item_store && gtk_widget_get_visible(GTK_WIDGET(self))) {
+                gtk_widget_hide(GTK_WIDGET(self));
+        }
+
         g_clear_object(&self->binder);
         g_clear_pointer(&self->shortcut, g_free);
         g_clear_pointer(&self->search_term, g_free);

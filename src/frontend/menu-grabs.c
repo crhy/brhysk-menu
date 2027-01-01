@@ -231,6 +231,16 @@ G_GNUC_END_IGNORE_DEPRECATIONS
 #endif
 
 /**
+ * A drag inside the menu took the pointer: take it back, so that the next
+ * click outside closes the menu again.
+ */
+void brisk_menu_window_regrab(BriskMenuWindow *self)
+{
+        brisk_menu_window_ungrab(self);
+        brisk_menu_window_grab(self);
+}
+
+/**
  * Grab was broken, most likely due to a window within our application
  */
 static gboolean brisk_menu_window_grab_broken(GtkWidget *widget, __brisk_unused__ GdkEvent *event,

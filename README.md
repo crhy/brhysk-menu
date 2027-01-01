@@ -34,6 +34,7 @@ Features
    (hint: the frontend is not tied to `.desktop` files)
  - Context menus for `.desktop` actions (incognito mode, etc.)
  - Pin shortcuts to the `Favorites` backend and directly to the desktop using the context menu (unpin too!)
+ - Drag a favorite onto another to change their order, in the list, the grids and the Mint rail
  - Configurable label (hide/text)
  - Automatically adapt to vertical panels
  - Automatically reload

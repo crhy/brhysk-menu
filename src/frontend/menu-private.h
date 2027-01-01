@@ -131,6 +131,7 @@ void brisk_menu_window_update_hotkey(BriskMenuWindow *self, gchar *key);
 
 /* Global grabs */
 void brisk_menu_window_configure_grabs(BriskMenuWindow *self);
+void brisk_menu_window_regrab(BriskMenuWindow *self);
 
 /* Session controls */
 void brisk_menu_window_logout(BriskMenuWindow *self, gpointer v);

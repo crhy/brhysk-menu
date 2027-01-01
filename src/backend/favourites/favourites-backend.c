@@ -268,6 +268,38 @@ static void brisk_favourites_backend_unpin_item(__brisk_unused__ GSimpleAction *
 }
 
 /**
+ * brisk_favourites_move:
+ *
+ * Dragging an item onto another gives it that place: forwards it lands behind
+ * the target, backwards in front of it, so every place can be reached.
+ */
+gboolean brisk_favourites_move(GSettings *settings, const gchar *id, const gchar *target)
+{
+        autofree(gstrv) *pins = g_settings_get_strv(settings, "favourites");
+        gint from = -1, to = -1;
+        gchar *moved = NULL;
+
+        for (gint i = 0; pins[i]; i++) {
+                if (from < 0 && g_str_equal(pins[i], id)) {
+                        from = i;
+                }
+                if (to < 0 && g_str_equal(pins[i], target)) {
+                        to = i;
+                }
+        }
+        if (from < 0 || to < 0 || from == to) {
+                return FALSE;
+        }
+
+        moved = pins[from];
+        for (gint i = from; i != to; i += from < to ? 1 : -1) {
+                pins[i] = pins[from < to ? i + 1 : i - 1];
+        }
+        pins[to] = moved;
+        return g_settings_set_strv(settings, "favourites", (const gchar *const *)pins);
+}
+
+/**
  * brisk_favourites_backend_get_item_order:
  *
  * Return the pin priority for any given item, if its known as pinned.

@@ -2,6 +2,7 @@
 #include "layout-window.h"
 #include "classic/classic-window.h"
 #include "brisk-resources.h"
+#include "favourites/favourites-backend.h"
 #include <glib/gstdio.h>
 
 static void pump(gint ms)
@@ -39,6 +40,31 @@ static void count_rail(BriskMenuWindow *base, guint expected)
         GList *buttons = gtk_container_get_children(GTK_CONTAINER(rail));
         g_assert_cmpuint(g_list_length(buttons), ==, expected);
         g_list_free(buttons);
+}
+
+/* The first four favorites as saved, as listed, and in Mint's rail. */
+static void check_order(BriskMenuWindow *base, GtkWidget *apps, GSettings *settings, const gchar *ids)
+{
+        gchar **want = g_strsplit(ids, " ", -1), **saved = g_settings_get_strv(settings, "favourites");
+        pump(50);
+        GtkWidget *rail = G_TYPE_CHECK_INSTANCE_TYPE(base, BRISK_TYPE_LAYOUT_WINDOW) ?
+                BRISK_LAYOUT_WINDOW(base)->rail_apps : NULL;
+        GList *rows = visible_rows(apps);
+        GList *buttons = rail ? gtk_container_get_children(GTK_CONTAINER(rail)) : NULL;
+        gboolean own_order = !g_strcmp0(brisk_section_get_id(base->active_section), "favourites:main") ||
+                !g_strcmp0(brisk_section_get_backend_id(base->active_section), "favourites");
+        for (guint i = 0; want[i]; i++) {
+                BriskItem *item = NULL;
+                g_assert_cmpstr(saved[i], ==, want[i]);
+                if (own_order) {
+                        g_object_get(gtk_bin_get_child(GTK_BIN(g_list_nth_data(rows, i))), "item", &item, NULL);
+                        g_assert_cmpstr(brisk_item_get_id(item), ==, want[i]);
+                }
+                if (!rail) continue;
+                g_object_get(g_list_nth_data(buttons, i), "item", &item, NULL);
+                g_assert_cmpstr(brisk_item_get_id(item), ==, want[i]);
+        }
+        g_list_free(rows); g_list_free(buttons); g_strfreev(saved); g_strfreev(want);
 }
 
 /* All coordinates are relative to the popup, independent of scale factor. */
@@ -223,7 +249,10 @@ int main(int argc, char **argv)
         brisk_menu_window_load_menus(base);
         brisk_menu_window_pump_settings(base);
         brisk_menu_window_set_parent_position(base, left ? GTK_POS_LEFT : top ? GTK_POS_TOP : GTK_POS_BOTTOM);
-        gtk_widget_show(window); pump(250);
+        /* The fixture's new launchers make the menu reload its applications two
+         * seconds later, which goes back to the first section: not in mid-test. */
+        gtk_widget_show(window); pump(2500);
+        gtk_widget_show(window);
         brisk_menu_window_update_screen_position(base); pump(150);
         count_rows(apps, 12);
         count_rail(base, 12);
@@ -255,6 +284,15 @@ int main(int argc, char **argv)
         count_rail(base, 1);
         g_settings_set_strv(settings, "favourites", pins); count_rows(apps, 12);
         count_rail(base, 12);
+        /* Favorites change places: a drag forwards, backwards, and nowhere. */
+        g_assert_true(brisk_favourites_move(settings, "app0.desktop", "app2.desktop"));
+        check_order(base, apps, settings, "app1.desktop app2.desktop app0.desktop app3.desktop");
+        g_assert_true(brisk_favourites_move(settings, "app3.desktop", "app1.desktop"));
+        check_order(base, apps, settings, "app3.desktop app1.desktop app2.desktop app0.desktop");
+        g_assert_false(brisk_favourites_move(settings, "app3.desktop", "app3.desktop"));
+        g_assert_false(brisk_favourites_move(settings, "gone.desktop", "app3.desktop"));
+        g_settings_set_strv(settings, "favourites", pins); count_rows(apps, 12);
+
         if (!g_str_equal(layout, "default")) {
                 /* A new account has no favourites: the menu opens on every app,
                  * never on an empty Pinned list (1.27 live system). */

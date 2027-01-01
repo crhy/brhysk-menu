@@ -57,6 +57,8 @@ BriskBackend *brisk_favourites_backend_new(void);
 
 gboolean brisk_favourites_backend_is_pinned(BriskFavouritesBackend *self, BriskItem *item);
 gint brisk_favourites_backend_get_item_order(BriskFavouritesBackend *self, BriskItem *item);
+/* Put a pinned item in the place of another one; the items between move up or down. */
+gboolean brisk_favourites_move(GSettings *settings, const gchar *id, const gchar *target);
 void brisk_favourites_backend_init_desktop(BriskFavouritesBackend *backend);
 void brisk_favourites_backend_menu_desktop(BriskFavouritesBackend *backend, GMenu *menu,
                                            GActionGroup *group);
