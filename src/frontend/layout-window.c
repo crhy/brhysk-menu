@@ -889,6 +889,8 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
                 } else {
                         session_button_in(self, self->footer, "system-lock-screen-symbolic", _("Lock screen"), FALSE,
                                           G_CALLBACK(brisk_menu_window_lock));
+                        session_button_in(self, self->footer, "system-log-out-symbolic", _("Log out"), FALSE,
+                                          G_CALLBACK(brisk_menu_window_logout));
                         session_button_in(self, self->footer, "system-shutdown-symbolic", _("Shut down"), TRUE,
                                           G_CALLBACK(brisk_menu_window_shutdown));
                 }

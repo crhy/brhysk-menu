@@ -83,6 +83,22 @@ static GdkRectangle rect(GtkWidget *widget, GtkWidget *window)
         return r;
 }
 
+/* The session bar offers this action, in full view. Windows XP calls it "Log Off". */
+static void has_session_button(BriskLayoutWindow *view, GtkWidget *window, const gchar *name, const gchar *other)
+{
+        GtkWidget *box = view->rail ? view->rail : view->footer;
+        GList *children = gtk_container_get_children(GTK_CONTAINER(box));
+        gboolean found = FALSE;
+        for (GList *c = children; c; c = c->next) {
+                g_autofree gchar *tip = GTK_IS_BUTTON(c->data) ? gtk_widget_get_tooltip_text(c->data) : NULL;
+                if (!tip || (g_strcmp0(tip, name) && g_strcmp0(tip, other))) continue;
+                rect(c->data, window);
+                found = TRUE;
+        }
+        g_list_free(children);
+        if (!found) g_error("The %s menu has no \"%s\"", view->layout->id, name);
+}
+
 static void record(GString *out, const gchar *name, GdkRectangle r)
 {
         g_string_append_printf(out, "\"%s\": [%d,%d,%d,%d],\n", name, r.x, r.y, r.width, r.height);
@@ -120,6 +136,10 @@ static void geometry(BriskMenuWindow *base, GtkWidget *apps, GtkWidget *scroll,
                         g_assert_cmpint(footer.y, >=, area.y + area.height);
                         record(report, "session", footer);
                 } else g_assert_false(gtk_widget_get_mapped(view->footer));
+                if (view->rail || brisk_layout_has_footer(p)) {
+                        has_session_button(view, window, "Log out", "Log Off");
+                        has_session_button(view, window, "Shut down", "Turn Off Computer");
+                }
                 if (view->all_button) record(report, "all_apps", rect(view->all_button, window));
                 if (view->rail) {
                         GdkRectangle rail = rect(view->rail, window);
