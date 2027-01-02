@@ -31,6 +31,7 @@ static void brisk_menu_set_checks_sensitive(GtkWidget *parent, gboolean sensitiv
         kids = gtk_container_get_children(GTK_CONTAINER(parent));
         for (elem = kids; elem; elem = elem->next) {
                 GtkWidget *kid = elem->data;
+                if (GTK_IS_BOX(kid)) brisk_menu_set_checks_sensitive(kid, sensitive);
                 if (!GTK_IS_CHECK_BUTTON(kid)) {
                         continue;
                 }

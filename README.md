@@ -21,7 +21,7 @@ What's new since Brisk Menu 0.6.2
 Switching from Brisk Menu
 -------------------------
 
-Only the name people see has changed. The program is still called `brisk-menu` inside, with the same applet ID and the same settings (`com.solus-project.brisk-menu`), so your panel, favourites and themes stay the way they are. It replaces Brisk Menu, so don't install both.
+Only the name people see has changed. The program is still called `brisk-menu` inside, with the same applet ID and the same settings (`com.solus-project.brisk-menu`), so your panel, favorites and themes stay the way they are. It replaces Brisk Menu, so don't install both.
 
 Features
 --------

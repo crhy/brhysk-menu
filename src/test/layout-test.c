@@ -293,7 +293,15 @@ int main(int argc, char **argv)
         while (g_hash_table_iter_next(&iter, NULL, &box)) {
                 GList *children = gtk_container_get_children(GTK_CONTAINER(box));
                 for (GList *p = children; p; p = p->next) {
+                        if (GTK_IS_BOX(p->data)) /* a column of categories: look at its buttons too */
+                                children = g_list_concat(children, gtk_container_get_children(p->data));
                         if (!GTK_IS_RADIO_BUTTON(p->data)) continue;
+                        if (g_str_equal(layout, "win311")) { /* all in view, in two rows */
+                                GdkRectangle button = rect(p->data, window), bar = rect(categories, window);
+                                g_assert_cmpint(button.y + button.height, <=, bar.y + bar.height);
+                                g_assert_cmpint(bar.height, <, 3 * button.height);
+                                g_assert_cmpint(bar.height, >=, 2 * button.height);
+                        }
                         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(p->data), TRUE);
                         count_rows(apps, 12); radios++;
                 }

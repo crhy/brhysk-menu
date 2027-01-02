@@ -31,7 +31,7 @@ static inline gboolean brisk_layout_has_footer(const BriskLayout *p)
 typedef struct {
         BriskMenuWindow parent;
         const BriskLayout *layout;
-        GtkWidget *apps, *apps_scroll, *categories_scroll;
+        GtkWidget *apps, *apps_scroll, *categories_scroll, *first_column;
         GtkWidget *body, *footer, *rail, *rail_apps, *all_button, *heading;
         guint rail_refresh_id;
         gint icon_size;

@@ -146,6 +146,21 @@ static void brisk_layout_window_show(GtkWidget *widget)
         GTK_WIDGET_CLASS(brisk_layout_window_parent_class)->show(widget);
 }
 
+/* Windows 3.11 shows all categories at once, in two rows: columns of two. */
+static GtkWidget *category_column(GtkWidget *box)
+{
+        autofree(GList) *columns = gtk_container_get_children(GTK_CONTAINER(box));
+        GList *last = g_list_last(columns);
+        if (last) {
+                autofree(GList) *buttons = gtk_container_get_children(GTK_CONTAINER(last->data));
+                if (g_list_length(buttons) < 2) return last->data;
+        }
+        GtkWidget *column = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+        gtk_box_pack_start(GTK_BOX(box), column, FALSE, FALSE, 0);
+        gtk_widget_show(column);
+        return column;
+}
+
 static void brisk_layout_window_add_section(BriskMenuWindow *self, BriskSection *section,
                                           __brisk_unused__ BriskBackend *backend)
 {
@@ -164,10 +179,22 @@ static void brisk_layout_window_add_section(BriskMenuWindow *self, BriskSection 
                 (layout->categories == GTK_POS_TOP || layout->categories == GTK_POS_BOTTOM)
                 ? GTK_ORIENTATION_HORIZONTAL : GTK_ORIENTATION_VERTICAL);
 
+        const gboolean two_rows = layout->raised && layout->categories == GTK_POS_TOP;
+        GtkWidget *first = BRISK_LAYOUT_WINDOW(self)->first_column;
+        /* Favorites and All are backends of their own: they share the first column. */
+        if (two_rows && !g_str_equal(brisk_backend_get_id(backend), "apps") &&
+            gtk_widget_get_parent(box_target) != first) {
+                g_object_ref(box_target);
+                gtk_container_remove(GTK_CONTAINER(gtk_widget_get_parent(box_target)), box_target);
+                gtk_box_pack_start(GTK_BOX(first), box_target, FALSE, FALSE, 0);
+                g_object_unref(box_target);
+        }
+
         button = brisk_classic_category_button_new(section);
         gtk_radio_button_join_group(GTK_RADIO_BUTTON(button),
                                     GTK_RADIO_BUTTON(self->section_box_leader));
-        gtk_box_pack_start(GTK_BOX(box_target), button, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(two_rows ? category_column(box_target) : box_target),
+                           button, FALSE, FALSE, 0);
         brisk_layout_window_associate_category(self, button);
         gtk_widget_show_all(button);
 
@@ -495,6 +522,18 @@ static void brisk_layout_window_position(BriskMenuWindow *base)
                 return;
         }
         gint width = MIN(self->layout->width, MAX(1, area.width));
+        if (self->layout->raised && self->layout->categories == GTK_POS_TOP) {
+                /* All categories in view: the window grows with them as far as the
+                 * screen allows, and only then they scroll. */
+                gint needed = 0;
+                gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(self->categories_scroll),
+                                               GTK_POLICY_NEVER, GTK_POLICY_NEVER);
+                gtk_widget_get_preferred_width(GTK_WIDGET(self), &needed, NULL);
+                if (needed > area.width)
+                        gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(self->categories_scroll),
+                                                       GTK_POLICY_AUTOMATIC, GTK_POLICY_NEVER);
+                width = CLAMP(needed, width, MAX(1, area.width));
+        }
         gint height = MIN(self->layout->height, MAX(1, area.height));
         gtk_window_resize(GTK_WINDOW(self), width, height);
         if (self->layout->centered) x = area.x + (area.width - width) / 2;
@@ -765,6 +804,10 @@ static void brisk_layout_window_init(BriskLayoutWindow *self)
         base->section_box_holder = gtk_box_new(horizontal ? GTK_ORIENTATION_HORIZONTAL : GTK_ORIENTATION_VERTICAL, 4);
         gtk_style_context_add_class(gtk_widget_get_style_context(base->section_box_holder), BRISK_STYLE_SIDEBAR);
         gtk_container_add(GTK_CONTAINER(self->categories_scroll), base->section_box_holder);
+        if (p->raised && p->categories == GTK_POS_TOP) {
+                self->first_column = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+                gtk_box_pack_start(GTK_BOX(base->section_box_holder), self->first_column, FALSE, FALSE, 0);
+        }
         base->section_box_leader = gtk_radio_button_new(NULL);
         gtk_widget_set_no_show_all(base->section_box_leader, TRUE);
         gtk_box_pack_start(GTK_BOX(base->section_box_holder), base->section_box_leader, FALSE, FALSE, 0);

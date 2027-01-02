@@ -164,24 +164,21 @@ void brisk_menu_window_select_sections(BriskMenuWindow *self)
 
 GtkWidget *brisk_menu_window_find_first_visible_radio(BriskMenuWindow *self)
 {
-        autofree(GList) *box_kids = NULL;
-        autofree(GList) *box_kids2 = NULL;
-        GtkWidget *main_box = NULL;
-        GList *elem = NULL;
+        GtkWidget *box = self->section_box_holder;
 
-        box_kids = gtk_container_get_children(GTK_CONTAINER(self->section_box_holder));
-        for (elem = box_kids; elem; elem = elem->next) {
-                if (!GTK_IS_BOX(elem->data)) {
-                        continue;
+        /* Down through the first box: some layouts put the buttons in columns */
+        while (box) {
+                autofree(GList) *kids = gtk_container_get_children(GTK_CONTAINER(box));
+                GList *elem = kids;
+                while (elem && !GTK_IS_BOX(elem->data)) {
+                        elem = elem->next;
                 }
-                main_box = elem->data;
-                break;
+                if (!elem) {
+                        return box == self->section_box_holder ? NULL : g_list_nth_data(kids, 0);
+                }
+                box = elem->data;
         }
-        if (!main_box) {
-                return NULL;
-        }
-        box_kids2 = gtk_container_get_children(GTK_CONTAINER(main_box));
-        return g_list_nth_data(box_kids2, 0);
+        return NULL;
 }
 
 /**

@@ -123,6 +123,13 @@ void brisk_menu_window_remove_category(GtkWidget *widget, BriskMenuWindow *self)
         BriskSection *section = NULL;
         const gchar *section_id = NULL;
 
+        if (GTK_IS_BOX(widget)) { /* a column of categories */
+                gtk_container_foreach(GTK_CONTAINER(widget),
+                                      (GtkCallback)brisk_menu_window_remove_category,
+                                      self);
+                gtk_widget_destroy(widget);
+                return;
+        }
         if (!GTK_IS_RADIO_BUTTON(widget)) {
                 return;
         }
